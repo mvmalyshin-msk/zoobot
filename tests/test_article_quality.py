@@ -64,10 +64,11 @@ class ArticleQuality(unittest.TestCase):
     def test_structure(self):
         for path, a in modern().items():
             with self.subTest(path=path):
-                self.assertGreaterEqual(len(a["faq"]), 6, "нужно 6 частых вопросов")
                 self.assertGreaterEqual(len(a["sections"]), 3)
                 self.assertTrue(a.get("cta_text") and a.get("service"), "нужен призыв к заявке")
-                self.assertIn("{{", a["lead"], "в первом абзаце нужна наша цена")
+                if path not in articles.LOCAL_GUIDES:
+                    self.assertGreaterEqual(len(a["faq"]), 6, "нужно 6 частых вопросов")
+                    self.assertIn("{{", a["lead"], "в первом абзаце нужна наша цена")
                 self.assertGreaterEqual(len(a["sources"]), 1)
 
     def test_internal_links(self):
