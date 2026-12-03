@@ -13,6 +13,7 @@ import seo
 import servicepages
 from care_guides import CARE_GUIDES
 from config import config
+from local_guides import LOCAL_GUIDES
 from utils import rub
 
 PUBLISHED = "2026-11-09"
@@ -4586,6 +4587,7 @@ ARTICLES = {
 
 
 ARTICLES.update(CARE_GUIDES)
+ARTICLES.update(LOCAL_GUIDES)
 
 
 def _e(v) -> str:
@@ -4714,9 +4716,12 @@ def render_article(path: str, base: str, prices: dict | None = None) -> str:
                  for d in structured)
     related = a.get("related")
     if related is None:
-        related = [k for k, v in ARTICLES.items() if k != path and (k not in CARE_GUIDES or path in v["related"])]
+        related = [k for k, v in ARTICLES.items()
+                   if k != path and ("related" not in v or path in v["related"])]
     also = "".join(f'<a href="{_e(k)}">{_e(ARTICLES[k]["h1"])}</a>' for k in related)
-    site_label = a["cta_text"] if path in CARE_GUIDES else "Оставить заявку на сайте"
+    site_label = "Оставить заявку на сайте"
+    if path in CARE_GUIDES or path in LOCAL_GUIDES:
+        site_label = a["cta_text"]
     cta_after = a.get("cta_after")
     body = ""
     for n, sec in enumerate(a["sections"], 1):
@@ -4763,7 +4768,7 @@ def render_index(base: str) -> str:
     desc = ("Полезные статьи для владельцев кошек и собак: как выбрать передержку, сколько гулять с собакой, "
             "как подготовить питомца к отъезду. Москва и Московская область.")
     items = ""
-    for path, article in (CARE_GUIDES | ARTICLES).items():
+    for path, article in (LOCAL_GUIDES | CARE_GUIDES | ARTICLES).items():
         teaser = article["lead"].split(". ", 1)[0].strip()
         if not teaser.endswith("."):
             teaser += "."
