@@ -351,7 +351,8 @@ def _seg(active: str) -> str:
     n = _NEW_N.get()
     cnt = f'<b class="cnt">{n}</b>' if n else ""
     items = (("orders", "/portal", "Заявки" + cnt), ("clients", "/portal/clients", "Клиенты"),
-             ("executors", "/portal/executors", "Исполнители"), ("stats", "/portal/analytics", "📊"))
+             ("executors", "/portal/executors", "Исполнители"),
+             ("request_desk", "/request-desk/", "Работа с заявками"), ("stats", "/portal/analytics", "📊"))
     return '<nav class="seg" aria-label="Разделы">' + "".join(
         f'<a {"class=\"on\" " if key == active else ""}href="{href}">{label}</a>' for key, href, label in items) + "</nav>"
 
