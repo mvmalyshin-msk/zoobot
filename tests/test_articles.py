@@ -68,7 +68,11 @@ class Articles(unittest.IsolatedAsyncioTestCase):
         dates = re.findall(r'<time datetime="([^"]+)">', archive)
         self.assertEqual(len(dates), len(articles.ARTICLES))
         self.assertEqual(dates, sorted(dates, reverse=True))
-        self.assertEqual(archive.count('class="editorial-fresh"'), 4)
+        expected_fresh = sum(
+            0 <= (today - date.fromisoformat(article.get("published", articles.PUBLISHED))).days < 7
+            for article in articles.ARTICLES.values()
+        )
+        self.assertEqual(archive.count('class="editorial-fresh"'), expected_fresh)
         self.assertIn("Свежие публикации", archive)
         self.assertIn("Ноябрь 2026", archive)
         self.assertNotIn("..</p>", archive)
