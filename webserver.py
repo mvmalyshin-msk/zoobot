@@ -89,6 +89,26 @@ async def security_middleware(request: web.Request, handler):
 
 
 @web.middleware
+async def home_recovery(request: web.Request, handler):
+    """Serve the saved public homepage if the live homepage renderer fails."""
+    if request.path != "/" or request.method not in {"GET", "HEAD"}:
+        return await handler(request)
+    try:
+        response = await handler(request)
+        if response.status < 500:
+            return response
+        log.error("Homepage handler returned %s", response.status)
+    except web.HTTPException as exc:
+        if exc.status < 500:
+            raise
+        log.exception("Homepage handler failed")
+    except Exception:
+        log.exception("Homepage handler failed")
+    return web.FileResponse(Path(__file__).parent / "webapp" / "home-recovery.html",
+                            headers={"Cache-Control": "no-store", "X-Home-Recovery": "1"})
+
+
+@web.middleware
 async def speed_middleware(request: web.Request, handler):
     """Сжатие gzip, долгий кэш для шрифтов и картинок, Server-Timing (время сервера видно в браузере)."""
     import time
@@ -130,7 +150,7 @@ async def _touch_icon(request: web.Request) -> web.Response:
 
 
 def make_app() -> web.Application:
-    app = web.Application(middlewares=[security_middleware, speed_middleware])
+    app = web.Application(middlewares=[security_middleware, home_recovery, speed_middleware])
     app.router.add_get("/", _index)
     app.router.add_get("/map", _map)
     app.router.add_get("/addr.js", _addr_js)
