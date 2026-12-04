@@ -1,0 +1,9 @@
+# Источники навыков
+
+| Навыки | Источник и версия |
+| --- | --- |
+| analytics, link-building, ai-seo | [Marketing Skills](https://github.com/coreyhaines31/marketingskills/tree/68882ca594fc09dccb6385118df4b06ded66a26e/skills) |
+| keyword-research, keyword-clustering | [OpenSEO](https://github.com/every-app/open-seo/tree/956421868597ed5abc68407232e735da55744545/plugins/openseo/skills) |
+| seo-content-brief, seo-content-audit | [SE Ranking](https://github.com/seranking/seo-skills/tree/a681ed55113e92449fc9328337c8e1ce13509cfa/skills) |
+
+В рабочее дерево перенесены Markdown-инструкции и текстовые приложения. Лицензии поставляются рядом с навыками.
