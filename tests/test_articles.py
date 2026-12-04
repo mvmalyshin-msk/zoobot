@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -10,6 +11,7 @@ os.environ.setdefault("BOT_TOKEN", "1:x")
 os.environ.setdefault("ADMIN_IDS", "111")
 os.environ["DB_PATH"] = "/tmp/zoobot_articles_test.db"
 
+import article_edition
 import articles  # noqa: E402
 import seo  # noqa: E402
 import webserver  # noqa: E402
@@ -60,14 +62,46 @@ class Articles(unittest.IsolatedAsyncioTestCase):
             self.assertIn(path, seo.PUBLIC_PAGES)
             self.assertIn(path + "</loc>", x)
 
-    async def test_index_teasers_have_single_sentence_punctuation(self):
-        t = await (await self.client.get("/stati")).text()
-        self.assertNotIn("..</p>", t)
-        for article in articles.ARTICLES.values():
-            teaser = article["lead"].split(". ", 1)[0].strip()
-            if not teaser.endswith("."):
-                teaser += "."
-            self.assertIn(f"<p>{articles._e(teaser)}</p>", t)
+    async def test_archive_groups_articles_and_filters_by_topic(self):
+        today = date(2026, 12, 4)
+        archive = article_edition.render_index("https://zoo.example", today=today)
+        dates = re.findall(r'<time datetime="([^"]+)">', archive)
+        self.assertEqual(len(dates), len(articles.ARTICLES))
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        self.assertEqual(archive.count('class="editorial-fresh"'), 4)
+        self.assertIn("Свежие публикации", archive)
+        self.assertIn("Ноябрь 2026", archive)
+        self.assertNotIn("..</p>", archive)
+
+        for topic, (_, services) in article_edition.TOPICS.items():
+            r = await self.client.get(f"/stati?topic={topic}")
+            body = await r.text()
+            self.assertIn(f'href="/stati?topic={topic}" aria-current="true"', body)
+            self.assertRegex(body, r'rel="canonical" href="[^"]+/stati"')
+            for path, article in articles.ARTICLES.items():
+                self.assertEqual(f'href="{path}"' in body, article["service"] in services, path)
+        self.assertEqual((await self.client.get("/stati?topic=invalid", allow_redirects=False)).status, 302)
+
+    def test_freshness_expires_after_seven_calendar_days(self):
+        published = "2026-12-04"
+        self.assertFalse(article_edition._is_fresh(published, date(2026, 12, 3)))
+        self.assertTrue(article_edition._is_fresh(published, date(2026, 12, 4)))
+        self.assertTrue(article_edition._is_fresh(published, date(2026, 12, 10)))
+        self.assertFalse(article_edition._is_fresh(published, date(2026, 12, 11)))
+
+    async def test_edition_off_and_failed_import_keep_original_pages(self):
+        from unittest.mock import patch
+        path = next(iter(articles.LOCAL_GUIDES))
+        for disabled in (patch.dict(os.environ, ARTICLE_EDITION="0"),
+                         patch("articles.Path.exists", return_value=True),
+                         patch.dict(sys.modules, article_edition=None)):
+            with disabled:
+                for url, marker in (("/stati", '<div class="list">'), (path, '<p class="dates">'),
+                                    ("/", 'href="/request"'), ("/request", "<form")):
+                    response = await self.client.get(url)
+                    self.assertEqual(response.status, 200, url)
+                    self.assertIn(marker, await response.text(), url)
+        self.assertIn('rel="author"', await (await self.client.get(path)).text())
 
     async def test_home_links_to_articles(self):
         self.assertIn('href="/stati"', await (await self.client.get("/")).text())
@@ -96,8 +130,12 @@ class Articles(unittest.IsolatedAsyncioTestCase):
             self.assertIn('"@type": "FAQPage"', t, path)
             self.assertIn("Частые вопросы", t, path)
             self.assertIn("Как мы можем помочь", t, path)
-            self.assertIn("Обновлено", t, path)
-            self.assertIn('"dateModified": "', t, path)
+            self.assertIn("Редакция «Зооконсьержа»", t, path)
+            self.assertIn("Опубликовано <time", t, path)
+            article = articles.ARTICLES[path]
+            has_update = article.get("updated", "") > article_edition._published(article)
+            self.assertEqual("Обновлено <time" in t, has_update, path)
+            self.assertEqual('"dateModified": "' in t, has_update, path)
             for other in SLUGS:
                 if other != path:
                     self.assertIn(f'href="{other}"', t, path)

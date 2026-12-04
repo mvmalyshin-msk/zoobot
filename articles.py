@@ -4,6 +4,9 @@
 Каждая статья ведёт на страницу услуги и на заявку. Попадают в карту сайта (seo.PUBLIC_PAGES)."""
 import html as _html
 import json
+import logging
+import os
+from pathlib import Path
 import re
 
 from aiohttp import web
@@ -4639,13 +4642,13 @@ def for_service(path: str) -> list[tuple[str, str]]:
     return [(k, v["h1"]) for k, v in ARTICLES.items() if v["service"] == path]
 
 
-def _head(title: str, desc: str, url: str, ld: str) -> str:
+def _head(title: str, desc: str, url: str, ld: str, *, og_type="article", extra_css="") -> str:
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{_e(title)}</title>
 <meta name="description" content="{_e(desc)}"><link rel="canonical" href="{_e(url)}">
-<meta property="og:type" content="article"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="{brand.NAME}">
+<meta property="og:type" content="{og_type}"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="{brand.NAME}">
 <meta property="og:title" content="{_e(title)}"><meta property="og:description" content="{_e(desc)}"><meta property="og:url" content="{_e(url)}">
-{seo.verification_tags()}{ld}{brand.HEAD}<style>{CSS}</style></head>"""
+{seo.verification_tags()}{ld}{brand.HEAD}<style>{CSS}{extra_css}</style></head>"""
 
 
 def _ways(extra: str = "", site_label: str = "Оставить заявку на сайте") -> str:
@@ -4691,16 +4694,21 @@ def fill_prices(text: str, prices: dict | None) -> str:
     return re.sub(r"\{\{([a-z0-9_]+)\}\}", sub, text)
 
 
-def render_article(path: str, base: str, prices: dict | None = None) -> str:
+def render_article(path: str, base: str, prices: dict | None = None, *, byline=None, author=None,
+                   modified=None, extra_css="") -> str:
     a = ARTICLES[path]
     url = f"{base}{path}"
     published = a.get("published", PUBLISHED)
-    modified = max(UPDATED, published, a.get("updated", published))
+    modified = modified or max(UPDATED, published, a.get("updated", published))
     desc = a.get("description", a["lead"])
     data = {"@context": "https://schema.org", "@type": "Article", "headline": a["h1"], "description": desc,
             "inLanguage": "ru", "datePublished": published, "dateModified": modified, "mainEntityOfPage": url,
             "author": {"@type": "Organization", "name": brand.NAME, "url": f"{base}/"},
             "publisher": {"@type": "Organization", "name": brand.NAME, "url": f"{base}/"}}
+    if author:
+        data["author"] = {"@type": "Organization", "name": author, "url": f"{base}/o-nas"}
+        if modified == published:
+            data.pop("dateModified")
     if a.get("images"):
         data["image"] = [f"{base}{src}" for src in a["images"]]
     structured = [data]
@@ -4734,10 +4742,12 @@ def render_article(path: str, base: str, prices: dict | None = None) -> str:
         src = "".join(f'<li><a href="{_e(u)}" rel="nofollow noopener" target="_blank">{_e(t)}</a></li>' for t, u in a.get("sources", []))
         about = (f'<div class="about"><h2>Кто подготовил статью</h2><p>{_e(a.get("about", ""))}</p>'
                  + (f"<p><b>Источники</b></p><ul>{src}</ul>" if src else "") + "</div>")
-    html_out = _head(a["title"], desc, url, ld) + f"""<body>{brand.public_header()}<main class="public-main art">
+    if byline is None:
+        byline = f'<p class="dates">Опубликовано {_ru_date(published)} · Обновлено {_ru_date(modified)}</p>'
+    html_out = _head(a["title"], desc, url, ld, extra_css=extra_css) + f"""<body>{brand.public_header()}<main class="public-main art">
 <p class="eyebrow">СТАТЬИ О ПИТОМЦАХ</p>
 <h1>{_e(a["h1"])}</h1>
-<p class="dates">Опубликовано {_ru_date(published)} · Обновлено {_ru_date(modified)}</p>
+{byline}
 <p class="lead">{_e(a["lead"])}</p>
 {body}
 {faq}
@@ -4782,19 +4792,25 @@ def render_index(base: str) -> str:
 </main>{brand.public_footer()}</body></html>"""
 
 
-def _article_handler(path: str):
-    async def handler(request: web.Request) -> web.Response:
-        return web.Response(text=render_article(path, seo.base_url(request), await current_prices()), content_type="text/html",
-                            headers={"Cache-Control": "no-cache"})
-    return handler
-
-
-async def _index(request: web.Request) -> web.Response:
-    return web.Response(text=render_index(seo.base_url(request)), content_type="text/html",
-                        headers={"Cache-Control": "no-cache"})
+async def _edition_page(request: web.Request) -> web.Response:
+    path = request.path
+    base = seo.base_url(request)
+    prices = await current_prices() if path != BASE else None
+    html = None
+    try:
+        if os.environ.get("ARTICLE_EDITION", "1") != "0" and not Path("/data/article-edition.off").exists():
+            import article_edition
+            html = article_edition.page(path, base, prices, request.query.get("topic", ""))
+    except web.HTTPException:
+        raise
+    except Exception:
+        logging.getLogger(__name__).exception("Article layout unavailable for %s", path)
+    if html is None:
+        html = render_index(base) if path == BASE else render_article(path, base, prices)
+    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 def setup(app: web.Application) -> None:
-    app.router.add_get(BASE, _index)
+    app.router.add_get(BASE, _edition_page)
     for path in ARTICLES:
-        app.router.add_get(path, _article_handler(path))
+        app.router.add_get(path, _edition_page)
