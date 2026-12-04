@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import unittest
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -60,14 +61,32 @@ class Articles(unittest.IsolatedAsyncioTestCase):
             self.assertIn(path, seo.PUBLIC_PAGES)
             self.assertIn(path + "</loc>", x)
 
-    async def test_index_teasers_have_single_sentence_punctuation(self):
-        t = await (await self.client.get("/stati")).text()
-        self.assertNotIn("..</p>", t)
-        for article in articles.ARTICLES.values():
-            teaser = article["lead"].split(". ", 1)[0].strip()
-            if not teaser.endswith("."):
-                teaser += "."
-            self.assertIn(f"<p>{articles._e(teaser)}</p>", t)
+    async def test_archive_groups_articles_and_filters_by_topic(self):
+        today = date(2026, 12, 4)
+        archive = articles.render_index("https://zoo.example", today=today)
+        dates = re.findall(r'<time datetime="([^"]+)">', archive)
+        self.assertEqual(len(dates), len(articles.ARTICLES))
+        self.assertEqual(dates, sorted(dates, reverse=True))
+        self.assertEqual(archive.count('class="editorial-fresh"'), 4)
+        self.assertIn("Свежие публикации", archive)
+        self.assertIn("Ноябрь 2026", archive)
+        self.assertNotIn("..</p>", archive)
+
+        for topic, (_, services) in articles.TOPICS.items():
+            r = await self.client.get(f"/stati?topic={topic}")
+            body = await r.text()
+            self.assertIn(f'href="/stati?topic={topic}" aria-current="true"', body)
+            self.assertRegex(body, r'rel="canonical" href="[^"]+/stati"')
+            for path, article in articles.ARTICLES.items():
+                self.assertEqual(f'href="{path}"' in body, article["service"] in services, path)
+        self.assertEqual((await self.client.get("/stati?topic=invalid", allow_redirects=False)).status, 302)
+
+    def test_freshness_expires_after_seven_calendar_days(self):
+        published = "2026-12-04"
+        self.assertFalse(articles._is_fresh(published, date(2026, 12, 3)))
+        self.assertTrue(articles._is_fresh(published, date(2026, 12, 4)))
+        self.assertTrue(articles._is_fresh(published, date(2026, 12, 10)))
+        self.assertFalse(articles._is_fresh(published, date(2026, 12, 11)))
 
     async def test_home_links_to_articles(self):
         self.assertIn('href="/stati"', await (await self.client.get("/")).text())
@@ -96,8 +115,12 @@ class Articles(unittest.IsolatedAsyncioTestCase):
             self.assertIn('"@type": "FAQPage"', t, path)
             self.assertIn("Частые вопросы", t, path)
             self.assertIn("Как мы можем помочь", t, path)
-            self.assertIn("Обновлено", t, path)
-            self.assertIn('"dateModified": "', t, path)
+            self.assertIn("Редакция «Зооконсьержа»", t, path)
+            self.assertIn("Опубликовано <time", t, path)
+            article = articles.ARTICLES[path]
+            has_update = article.get("updated", "") > articles._published(article)
+            self.assertEqual("Обновлено <time" in t, has_update, path)
+            self.assertEqual('"dateModified": "' in t, has_update, path)
             for other in SLUGS:
                 if other != path:
                     self.assertIn(f'href="{other}"', t, path)
@@ -192,9 +215,12 @@ class Articles(unittest.IsolatedAsyncioTestCase):
     async def test_home_links_to_top_articles(self):
         t = await (await self.client.get("/")).text()
         self.assertIn("Полезные статьи", t)
-        for p in articles.HOME_PICKS:
-            self.assertIn(p, articles.ARTICLES)
-            self.assertIn(f'href="{p}"', t)
+        block = t.split('id="latest-articles"', 1)[1].split("</section>", 1)[0]
+        paths = re.findall(r'href="(/stati/[^"]+)"', block)
+        self.assertEqual(len(paths), 3)
+        latest = max(articles._published(article) for article in articles.ARTICLES.values())
+        self.assertTrue(all(articles._published(articles.ARTICLES[path]) == latest for path in paths))
+        self.assertIn('href="/stati"', block)
 
 
 if __name__ == "__main__":
