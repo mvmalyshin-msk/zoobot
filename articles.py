@@ -5,6 +5,9 @@
 import html as _html
 import json
 import re
+from datetime import date, datetime
+from itertools import groupby
+from zoneinfo import ZoneInfo
 
 from aiohttp import web
 
@@ -17,8 +20,17 @@ from local_guides import LOCAL_GUIDES
 from utils import rub
 
 PUBLISHED = "2026-11-09"
-UPDATED = "2026-11-14"  # дата последнего обновления: меняйте при каждой правке текста статьи
 BASE = "/stati"
+EDITORIAL_AUTHOR = "Редакция «Зооконсьержа»"
+MOSCOW = ZoneInfo("Europe/Moscow")
+FRESH_DAYS = 7
+HOME_ARTICLE_COUNT = 3
+TOPICS = {
+    "care": ("Зооняня и уход дома", ("/zoonyanya",)),
+    "walk": ("Выгул собак", ("/vygul-sobak",)),
+    "boarding": ("Передержка", ("/peredergka", "/peredergka-sobak", "/peredergka-koshek")),
+    "transport": ("Поездки с питомцем", ("/zootaksi",)),
+}
 
 ARTICLES = {
     "/stati/kak-gulyat-s-sobakoi-v-moroz": {
@@ -1308,24 +1320,24 @@ ARTICLES = {
     },
     "/stati/kak-peredat-klyuchi-sitteru": {
         "published": "2026-11-19",
-        "title": "Ключи от квартиры для ситтера: как передать",
-        "description": ("Как безопасно передать ключи зооняне или выгульщику: знакомство, где хранить ключ, что "
-                        "показать в квартире, памятка и как вернуть ключи после отъезда."),
+        "updated": "2026-12-04",
+        "title": "Как передать ключи зооняне и договориться о возврате",
+        "description": ("Что проверить при передаче ключей зооняне, кому звонить, если дверь не открывается, "
+                        "и как договориться о возврате комплекта."),
         "h1": "Как передать ключи от квартиры зооняне или выгульщику",
-        "lead": ("Ключи передают на встрече-знакомстве, а не через почтовый ящик. На встрече покажите квартиру: "
-                 "где корм, лоток, поводок, какие двери и окна нельзя открывать, где счётчики и что делать при "
-                 "протечке. Договоритесь, где ключ хранится, сколько визитов будет и как ключ вернётся после вашего "
-                 "приезда. Оставьте памятку с контактами. С зооняней у нас можно познакомиться до первого визита, "
-                 "визит — от {{sitter_visit}}."),
+        "lead": ("Передайте ключи при знакомстве и попросите зооняню открыть дверь при вас. Проверьте весь путь "
+                 "до квартиры: калитку, домофон и замок. До отъезда согласуйте, кому звонить при сбое "
+                 "и кто примет ключи после последнего визита. Визит зооняни — от {{sitter_visit}}."),
         "service": "/zoonyanya",
         "service_name": "Заказать зооняню",
         "cta_after": 2,
         "cta_text": "Нужна зооняня, с которой можно познакомиться и спокойно передать ключи? Подберём",
         "help": ("Мы подбираем зоонянь и выгульщиков по Москве и области и организуем знакомство до первой услуги: "
                  "вы передаёте ключи лично и показываете квартиру. Если исполнитель не сможет, подберём замену."),
-        "about": "Статью подготовила команда «Зооконсьержа» по опыту подбора исполнителей.",
+        "about": "Рекомендации по проверке доступа и контактам сверили с памяткой Cats Protection.",
         "sources": [
-            ("Т—Ж: как выбрать передержку для питомца — 9 советов", "https://t-j.ru/short/safe-pet-sitters/"),
+            ("Cats Protection: подготовка квартиры к визитам зооняни",
+             "https://www.cats.org.uk/help-and-advice/caring-for-your-cat/home-and-environment/going-on-holiday"),
             ("Т—Ж: инструкции для зооняни", "https://t-j.ru/explain-this-to-petsitter/"),
         ],
         "faq": [
@@ -1336,9 +1348,9 @@ ARTICLES = {
             ("Что показать в квартире?",
              "Корм, лоток, поводок, лекарства, какие окна и двери не открывать, где краны и щиток."),
             ("Как вернуть ключи после отъезда?",
-             "Договоритесь заранее: встреча, консьерж, почтовый ящик с замком. Запишите это в памятку."),
-            ("Можно ли поставить камеру?",
-             "Можно, предупредив человека. Подробнее — в статье «Камера для наблюдения за питомцем»."),
+             "Согласуйте время и человека, который примет комплект. Попросите подтвердить возврат сообщением."),
+            ("Что делать, если дверь не открывается?",
+             "Позвонить владельцу или заранее согласованному человеку с запасным комплектом ключей."),
             ("Что написать в памятке?",
              "Режим питомца, запреты, контакты ваши и запасного человека, ветклиника. Пример — в статье «Как "
              "выбрать зооняню для кошки»."),
@@ -1358,10 +1370,17 @@ ARTICLES = {
                                 ["Краны и электрощиток", "на случай протечки или поломки"],
                                 ["Где лежит памятка", "чтобы всё было под рукой"]]},
              "body": "Закройте комнаты, куда человеку и питомцу заходить не нужно."},
-            {"h": "Как договориться о ключах?",
-             "body": ("Обсудите, где человек хранит ключ и не передаёт ли его другим. Договоритесь, как ключ "
-                      "вернётся: лично, через консьержа или в запертый почтовый ящик.\n\n"
-                      "Если исполнитель заболел и его заменяют, ключ передаётся только с вашего согласия.")},
+            {"h": "Что делать, если зооняня не может войти?",
+             "body": ("Договоритесь, кому позвонить, если домофон не сработает, пропуск не пройдёт или ключ заест. "
+                      "Если вы будете в дороге без связи, оставьте согласованному человеку запасной комплект. "
+                      "Перед первым визитом убедитесь, что оба знают, когда и как связаться.\n\n"
+                      "Если исполнитель заболел, согласуйте замену и порядок передачи ключей. "
+                      "По возвращении подтвердите, что комплект у вас или у человека, которому вы поручили его принять.")},
+            {"h": "Пример сообщения зооняне",
+             "body": ("«Ключи передаю при встрече. Вместе проверим домофон и замок. Если попасть в квартиру "
+                      "не получится, сначала позвоните мне. Если я вне связи, свяжитесь с человеком, "
+                      "которого мы согласовали. После последнего визита верните ключи мне лично. "
+                      "Если я задержусь, уточним время в чате».")},
             {"h": "Что ещё оставить?",
              "body": ("Памятку с режимом питомца, контактами вашими и запасного человека, ветклиникой. Деньги на "
                       "экстренный случай или договорённость, как вы их вернёте. Как подготовить кошку — в статье "
@@ -4595,9 +4614,8 @@ def _e(v) -> str:
 
 
 CSS = servicepages.CSS + """
-.art p{line-height:1.6;margin:0 0 12px}.art h2{margin:24px 0 8px}.list a{display:block;padding:12px 0;border-top:1.5px solid #c9b49a;
-text-decoration:none;font-weight:700}.list p{margin:2px 0 0;font-weight:400;color:#5b5047}
-.dates{font-size:14px;color:#5b5047;margin:0 0 10px}.help{border:1.5px solid #c9b49a;border-radius:16px;padding:4px 16px 8px;margin:24px 0}
+.art p{line-height:1.6;margin:0 0 12px}.art h2{margin:24px 0 8px}
+.help{border:1.5px solid #c9b49a;border-radius:16px;padding:4px 16px 8px;margin:24px 0}
 .help h2{margin-top:12px}.svc{font-weight:700}
 .art h3{margin:16px 0 6px;font-size:1.08rem}.tbl{overflow-x:auto;margin:6px 0 14px}.tbl table{border-collapse:collapse;width:100%;min-width:480px}
 .tbl caption{text-align:left;font-size:14px;color:#5b5047;padding:0 0 6px}.tbl th,.tbl td{border-bottom:1.5px solid #e8d6c4;padding:9px 8px;text-align:left;vertical-align:top;line-height:1.4}
@@ -4617,21 +4635,46 @@ def _ru_date(iso: str) -> str:
     return f"{d} {_MONTHS[m - 1]} {y}"
 
 
-HOME_PICKS = (
-    "/stati/skolko-stoit-perederzhka-sobaki-i-koshki",
-    "/stati/skolko-stoit-vygul-sobaki",
-    "/stati/skolko-stoit-zoonyanya",
-    "/stati/zootaksi-dlya-sobak-i-koshek",
-    "/stati/s-kem-ostavit-pitomca-na-novogodnie-prazdniki",
-    "/stati/zoogostinica-ili-perederzhka-doma",
-)
+_MONTH_NAMES = ("Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август",
+                "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
+
+
+def _published(article: dict) -> str:
+    return article.get("published", PUBLISHED)
+
+
+def _article_order() -> list[tuple[str, dict]]:
+    return sorted(ARTICLES.items(), key=lambda item: _published(item[1]), reverse=True)
+
+
+def _is_fresh(published: str, today: date) -> bool:
+    return 0 <= (today - date.fromisoformat(published)).days < FRESH_DAYS
+
+
+def _time(iso: str) -> str:
+    return f'<time datetime="{_e(iso)}">{_ru_date(iso)}</time>'
+
+
+def _topic(article: dict) -> str:
+    return next((name for name, services in TOPICS.values() if article["service"] in services), "Уход за питомцами")
+
+
+def _article_meta(article: dict, today: date) -> str:
+    published = _published(article)
+    fresh = '<span class="editorial-fresh">Новое</span>' if _is_fresh(published, today) else ""
+    return (f'<p class="editorial-meta"><span>{_e(_topic(article))}</span>{_time(published)}{fresh}</p>')
 
 
 def home_block() -> str:
-    """Блок «Полезные статьи» на главной: ссылки помогают поисковикам быстрее найти статьи, а клиенту — ответы."""
-    items = "".join(f'<li><a href="{_e(p)}">{_e(ARTICLES[p]["h1"])}</a></li>' for p in HOME_PICKS if p in ARTICLES)
-    return (f'<h2>Полезные статьи</h2><ul class="home-articles">{items}</ul>'
-            f'<p class="home-articles-all"><a href="{BASE}">Все статьи →</a></p>')
+    today = datetime.now(MOSCOW).date()
+    items = "".join(
+        f'<li>{_article_meta(article, today)}<a href="{_e(path)}">{_e(article["h1"])}</a></li>'
+        for path, article in _article_order()[:HOME_ARTICLE_COUNT]
+    )
+    return (f'<section class="editorial-home" id="latest-articles" aria-labelledby="latest-articles-title">'
+            f'<div class="editorial-home-head"><h2 id="latest-articles-title">Полезные статьи</h2>'
+            f'<a class="editorial-arrow" href="{BASE}">Все статьи <span aria-hidden="true">→</span></a></div>'
+            f'<ul class="editorial-home-list">{items}</ul></section>')
 
 
 def for_service(path: str) -> list[tuple[str, str]]:
@@ -4639,11 +4682,11 @@ def for_service(path: str) -> list[tuple[str, str]]:
     return [(k, v["h1"]) for k, v in ARTICLES.items() if v["service"] == path]
 
 
-def _head(title: str, desc: str, url: str, ld: str) -> str:
+def _head(title: str, desc: str, url: str, ld: str, *, og_type: str = "article") -> str:
     return f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{_e(title)}</title>
 <meta name="description" content="{_e(desc)}"><link rel="canonical" href="{_e(url)}">
-<meta property="og:type" content="article"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="{brand.NAME}">
+<meta property="og:type" content="{og_type}"><meta property="og:locale" content="ru_RU"><meta property="og:site_name" content="{brand.NAME}">
 <meta property="og:title" content="{_e(title)}"><meta property="og:description" content="{_e(desc)}"><meta property="og:url" content="{_e(url)}">
 {seo.verification_tags()}{ld}{brand.HEAD}<style>{CSS}</style></head>"""
 
@@ -4694,13 +4737,17 @@ def fill_prices(text: str, prices: dict | None) -> str:
 def render_article(path: str, base: str, prices: dict | None = None) -> str:
     a = ARTICLES[path]
     url = f"{base}{path}"
-    published = a.get("published", PUBLISHED)
-    modified = max(UPDATED, published, a.get("updated", published))
+    published = _published(a)
+    modified = a.get("updated", published)
     desc = a.get("description", a["lead"])
     data = {"@context": "https://schema.org", "@type": "Article", "headline": a["h1"], "description": desc,
-            "inLanguage": "ru", "datePublished": published, "dateModified": modified, "mainEntityOfPage": url,
-            "author": {"@type": "Organization", "name": brand.NAME, "url": f"{base}/"},
+            "inLanguage": "ru", "datePublished": published, "mainEntityOfPage": url,
+            "author": {"@type": "Organization", "name": EDITORIAL_AUTHOR, "url": f"{base}/o-nas"},
             "publisher": {"@type": "Organization", "name": brand.NAME, "url": f"{base}/"}}
+    updated = ""
+    if modified > published:
+        data["dateModified"] = modified
+        updated = f'<span>Обновлено {_time(modified)}</span>'
     if a.get("images"):
         data["image"] = [f"{base}{src}" for src in a["images"]]
     structured = [data]
@@ -4735,9 +4782,12 @@ def render_article(path: str, base: str, prices: dict | None = None) -> str:
         about = (f'<div class="about"><h2>Кто подготовил статью</h2><p>{_e(a.get("about", ""))}</p>'
                  + (f"<p><b>Источники</b></p><ul>{src}</ul>" if src else "") + "</div>")
     html_out = _head(a["title"], desc, url, ld) + f"""<body>{brand.public_header()}<main class="public-main art">
-<p class="eyebrow">СТАТЬИ О ПИТОМЦАХ</p>
+<p class="editorial-breadcrumb"><a href="{BASE}">Все статьи</a> <span aria-hidden="true">/</span> {_e(_topic(a))}</p>
 <h1>{_e(a["h1"])}</h1>
-<p class="dates">Опубликовано {_ru_date(published)} · Обновлено {_ru_date(modified)}</p>
+<div class="editorial-byline">
+<a href="/o-nas" rel="author">{_e(EDITORIAL_AUTHOR)}</a>
+<div class="editorial-meta"><span>Опубликовано {_time(published)}</span>{updated}</div>
+</div>
 <p class="lead">{_e(a["lead"])}</p>
 {body}
 {faq}
@@ -4763,22 +4813,60 @@ async def current_prices() -> dict:
     return {s["code"]: s["from_price"] for s in items}
 
 
-def render_index(base: str) -> str:
-    title = "Статьи о питомцах: передержка, выгул, отъезд — Зооконсьерж"
-    desc = ("Полезные статьи для владельцев кошек и собак: как выбрать передержку, сколько гулять с собакой, "
-            "как подготовить питомца к отъезду. Москва и Московская область.")
-    items = ""
-    for path, article in (LOCAL_GUIDES | CARE_GUIDES | ARTICLES).items():
-        teaser = article["lead"].split(". ", 1)[0].strip()
-        if not teaser.endswith("."):
-            teaser += "."
-        items += f'<a href="{_e(path)}">{_e(article["h1"])}<p>{_e(teaser)}</p></a>'
-    return _head(title, desc, f"{base}{BASE}", "") + f"""<body>{brand.public_header()}<main class="public-main">
-<p class="eyebrow">ЗООКОНСЬЕРЖ · ПОЛЕЗНОЕ</p>
+def _archive_row(path: str, article: dict, today: date, *, fresh: bool = False) -> str:
+    description = article.get("description", article["lead"]).split(". ", 1)[0].strip()
+    if not description.endswith((".", "!", "?", "…")):
+        description += "."
+    teaser = f'<p class="editorial-summary">{_e(description)}</p>' if fresh else ""
+    heading = "h3" if fresh else "h4"
+    return (f'<li>{_article_meta(article, today)}'
+            f'<{heading}><a href="{_e(path)}">{_e(article["h1"])}</a></{heading}>{teaser}</li>')
+
+
+def render_index(base: str, topic: str = "", *, today: date | None = None) -> str:
+    today = today or datetime.now(MOSCOW).date()
+    title = "Статьи о питомцах: уход и поездки — Зооконсьерж"
+    desc = ("Практические советы по уходу за кошками и собаками. Выгул, зооняня, передержка "
+            "и поездки с питомцем в Москве и Московской области.")
+    filters = []
+    for key, name in [("", "Все статьи"), *((key, info[0]) for key, info in TOPICS.items())]:
+        href = f"{BASE}?topic={key}" if key else BASE
+        current = ' aria-current="true"' if key == topic else ""
+        filters.append(f'<a href="{href}"{current}>{_e(name)}</a>')
+    ordered = _article_order()
+    if topic in TOPICS:
+        services = TOPICS[topic][1]
+        ordered = [(path, article) for path, article in ordered if article["service"] in services]
+
+    fresh = []
+    older = []
+    for path, article in ordered:
+        if _is_fresh(_published(article), today):
+            fresh.append(_archive_row(path, article, today, fresh=True))
+        else:
+            older.append((path, article))
+    fresh_section = ""
+    if fresh:
+        fresh_section = (f'<section class="editorial-recent" aria-labelledby="recent-title">'
+                         f'<h2 id="recent-title">Свежие публикации</h2>'
+                         f'<ul class="editorial-recent-list">{"".join(fresh)}</ul></section>')
+    months = []
+    for month, rows in groupby(older, key=lambda item: _published(item[1])[:7]):
+        year, month_num = month.split("-")
+        entries = "".join(_archive_row(path, a, today) for path, a in rows)
+        months.append(f'<div class="editorial-month"><h3>{_MONTH_NAMES[int(month_num) - 1]} {year}</h3>'
+                      f'<ul class="editorial-archive-list">{entries}</ul></div>')
+    archive = ""
+    if months:
+        heading = "Ранее" if fresh else "Архив"
+        archive = (f'<section class="editorial-archive" aria-labelledby="archive-title">'
+                   f'<h2 id="archive-title">{heading}</h2>{"".join(months)}</section>')
+    return _head(title, desc, f"{base}{BASE}", "", og_type="website") + f"""<body>{brand.public_header()}<main class="public-main editorial-index">
 <h1>Статьи о питомцах</h1>
-<p class="lead">Короткие и понятные тексты для владельцев кошек и собак. Работаем в Москве и Московской области.</p>
-<div class="list">{items}</div>
-<div class="ways"><a class="way site" href="/request">Оставить заявку на сайте</a></div>
+<p class="editorial-intro">Практические советы по уходу, выгулу и поездкам с питомцами.</p>
+<nav class="editorial-filters" aria-label="Рубрики статей">{"".join(filters)}</nav>
+{fresh_section}
+{archive}
 </main>{brand.public_footer()}</body></html>"""
 
 
@@ -4790,7 +4878,10 @@ def _article_handler(path: str):
 
 
 async def _index(request: web.Request) -> web.Response:
-    return web.Response(text=render_index(seo.base_url(request)), content_type="text/html",
+    topic = request.query.get("topic", "")
+    if topic and topic not in TOPICS:
+        raise web.HTTPFound(BASE)
+    return web.Response(text=render_index(seo.base_url(request), topic), content_type="text/html",
                         headers={"Cache-Control": "no-cache"})
 
 
