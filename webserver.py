@@ -34,22 +34,6 @@ async def _addr_js(request: web.Request) -> web.Response:
     return web.FileResponse(WEBAPP_DIR / "addr.js", headers={"Cache-Control": "no-cache"})
 
 
-def _restore_home_assets(page: str, rebrand: Path) -> str:
-    """The rebrand home uses a distinct layout and card script."""
-    if 'class="hero-companion"' not in page:
-        return page
-    tags = []
-    for name in ("layout.css", "preview.css", "preview.js"):
-        url = f"/rebrand/{name}"
-        if url in page or not (rebrand / name).is_file():
-            continue
-        if name.endswith(".css"):
-            tags.append(f'<link rel="stylesheet" href="{url}">')
-        else:
-            tags.append(f'<script defer src="{url}"></script>')
-    return page.replace("</head>", "".join(tags) + "</head>", 1)
-
-
 async def _index(request: web.Request) -> web.Response:
     """Главная страница публичного сайта."""
     import articles
@@ -59,7 +43,6 @@ async def _index(request: web.Request) -> web.Response:
             .replace("__DESC__", seo.DESCRIPTION).replace("__SEO__", seo.head_tags(seo.base_url(request)))
             .replace("__FAQ__", articles.home_block() + seo.faq_html()).replace("__HEADER__", brand.public_header(None))
             .replace("__FOOTER__", brand.public_footer()))
-    page = _restore_home_assets(page, WEBAPP_DIR / "rebrand")
     return web.Response(text=page, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
