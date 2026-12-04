@@ -75,6 +75,22 @@ SEC_HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-o
 
 
 @web.middleware
+async def retired_assistant(request: web.Request, handler):
+    from assistant_retirement import request_desk_link
+
+    if request.path in {"/w", "/w/"} and request.method in {"GET", "HEAD"}:
+        raise web.HTTPFound("/request-desk/", headers={"Cache-Control": "no-store"})
+    if request.path == "/w" or request.path.startswith("/w/"):
+        raise web.HTTPGone(headers={"Cache-Control": "no-store"})
+    response = await handler(request)
+    if request.path in {"/crm", "/crm/"} and type(response) is web.Response and response.status == 200:
+        body = response.body
+        if isinstance(body, bytes) and response.content_type == "text/html":
+            response.body = request_desk_link(body)
+    return response
+
+
+@web.middleware
 async def security_middleware(request: web.Request, handler):
     """Защитные заголовки на каждом ответе (и на страницах ошибок): запрет подмены типа, чужих рамок, утечки адреса."""
     try:
@@ -150,7 +166,7 @@ async def _touch_icon(request: web.Request) -> web.Response:
 
 
 def make_app() -> web.Application:
-    app = web.Application(middlewares=[security_middleware, home_recovery, speed_middleware])
+    app = web.Application(middlewares=[security_middleware, home_recovery, speed_middleware, retired_assistant])
     app.router.add_get("/", _index)
     app.router.add_get("/map", _map)
     app.router.add_get("/addr.js", _addr_js)
@@ -201,6 +217,8 @@ async def start(port: int, bot=None, dp=None) -> web.AppRunner:
     app = make_app()
     app["dp"] = dp
     app["bot"] = bot  # веб-заявки уведомляют админа через бота
+    from assistant_retirement import disable_worker
+    disable_worker(app.cleanup_ctx)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", port).start()
