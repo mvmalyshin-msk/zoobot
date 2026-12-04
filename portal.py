@@ -366,6 +366,7 @@ def page(title: str, body: str, active: str = "", flash: str | None = None, back
     nav = "".join(f'<a href="{href}" class="{"on" if key == active else ""}">{label}</a>' for key, href, label in (
         ("orders", "/portal", "Заявки"), ("clients", "/portal/clients", "Клиенты"),
         ("executors", "/portal/executors", "Исполнители"), ("stats", "/portal/analytics", "📊 Аналитика"),
+        ("request_desk", "/request-desk/", "Работа с заявками · бета"),
         ("reports", "/portal/reports", "📥 Отчёты и база"),
         ("tariffs", "/portal/tariffs", "Тарифы"), ("settings", "/portal/settings", "Вход и почта"),
         ("bot", "/portal/bot", "Бот")))

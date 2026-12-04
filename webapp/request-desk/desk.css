@@ -1,0 +1,70 @@
+:root {
+  color-scheme: light;
+  --muted:var(--mute);
+  --paper:var(--cream); --white:var(--card); --action:#a83726; --soft:#fff0e7;
+  font: 16px/1.5 var(--font);
+  color:var(--ink); background:var(--paper);
+}
+* { box-sizing:border-box }
+body { margin:0 }
+header { background:var(--peach); border-bottom:1px solid var(--line) }
+.top,main { max-width:1220px; margin:auto; padding: 18px clamp(14px,4vw,36px) }
+.top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.top .brand { font-size:1.24rem }
+.top small { display:block; font-size:.78rem; font-weight:400; color:var(--muted) }
+nav { display:flex; flex-wrap:wrap; gap:8px }
+nav a { color:var(--ink); padding:7px 10px; text-decoration:none; border-radius:6px }
+nav [aria-current] { background:var(--white) }
+.intro { margin:12px 0 22px }
+h1,h2,h3,p { margin:0 }
+h1 { font-size:clamp(1.7rem,4vw,2.4rem); letter-spacing:-.04em }
+h2 { font-size:1.24rem }
+h3 { font-size:1.06rem }
+.intro p,.muted,dt { color:var(--muted) }
+.layout { display:grid; grid-template-columns:260px minmax(0,1fr); gap:18px; align-items:start }
+aside,.workspace { background:var(--white); border:1px solid var(--line); border-radius:14px; padding:clamp(13px,3vw,24px) }
+aside select { width:100%; margin:12px 0 }
+button,select,input,textarea,.link { font:inherit; color:inherit; border:1px solid #bba99b; border-radius:7px; padding:8px 11px; background:white }
+button,.link { cursor:pointer }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid #b65b1c; outline-offset:3px }
+.primary { background:var(--action); color:white; border-color:var(--action) }
+.inbox-item { display:block; text-align:left; width:100%; margin-bottom:7px; overflow-wrap:anywhere }
+.inbox-item[aria-pressed=true] { border-color:var(--action); background:var(--soft) }
+.inbox-item small { display:block }
+dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 16px; margin:12px 0 }
+dd { margin:0; overflow-wrap:anywhere }
+details { margin-top:12px }
+summary { cursor:pointer; font-weight:600 }
+.steps { list-style:none; padding:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:20px 0 }
+.steps li { border-top:3px solid var(--line); padding-top:8px; color:var(--muted); font-size:.92rem }
+.steps [aria-current] { border-color:var(--action); color:var(--action); font-weight:700 }
+.panel { border-top:1px solid var(--line); padding:14px 0; display:grid; gap:10px }
+.note { background:var(--soft); padding:10px 12px; border-left:3px solid var(--coral) }
+.actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+label { display:grid; gap:4px; font-weight:600 }
+textarea,input { width:100%; min-width:0; font-weight:400 }
+textarea { min-height:115px; resize:vertical }
+.link { display:inline-block; text-decoration:underline }
+.match { padding:10px 0; border-top:1px solid var(--line) }
+.match p { margin:3px 0 8px }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media(max-width:700px) { .layout { grid-template-columns:1fr; gap:12px } .intro { margin-top:0 } }
+
+button:disabled { opacity:.55; cursor:default }
+.inline { display:flex; align-items:center; gap:8px }
+.inline input { width:auto }
+#final-messages { display:grid; gap:8px }
+[hidden] { display:none !important }
+.workspace,.panel { min-width:0 }
+.desk-nav { margin-top:14px }
+.desk-nav [aria-pressed=true] { background:var(--soft); border-color:var(--action); font-weight:700 }
+#desk-tool-body p { white-space:pre-line; overflow-wrap:anywhere }
+#tier-summary { grid-template-columns:repeat(3,minmax(0,1fr)); font-variant-numeric:tabular-nums }
+@media(max-width:520px) {
+  #tier-summary { grid-template-columns:1fr }
+  #tier-summary > div { border-bottom:1px solid var(--line); padding-bottom:6px }
+  .steps { gap:6px; font-size:.88rem }
+}
+.market-source { display:block; font-size:.82rem }
+#tier-summary dt { font-weight:700 }
+#tier-summary dd { font-weight:700 }
