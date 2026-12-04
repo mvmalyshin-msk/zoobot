@@ -4797,17 +4797,21 @@ async def _edition_page(request: web.Request) -> web.Response:
     base = seo.base_url(request)
     prices = await current_prices() if path != BASE else None
     html = None
+    edition = "disabled"
     try:
         if os.environ.get("ARTICLE_EDITION", "1") != "0" and not Path("/data/article-edition.off").exists():
             import article_edition
             html = article_edition.page(path, base, prices, request.query.get("topic", ""))
+            edition = "editorial"
     except web.HTTPException:
         raise
     except Exception:
+        edition = "fallback"
         logging.getLogger(__name__).exception("Article layout unavailable for %s", path)
     if html is None:
         html = render_index(base) if path == BASE else render_article(path, base, prices)
-    return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-cache"})
+    return web.Response(text=html, content_type="text/html",
+                        headers={"Cache-Control": "no-cache", "X-Article-Edition": edition})
 
 
 def setup(app: web.Application) -> None:

@@ -92,15 +92,21 @@ class Articles(unittest.IsolatedAsyncioTestCase):
     async def test_edition_off_and_failed_import_keep_original_pages(self):
         from unittest.mock import patch
         path = next(iter(articles.LOCAL_GUIDES))
-        for disabled in (patch.dict(os.environ, ARTICLE_EDITION="0"),
-                         patch("articles.Path.exists", return_value=True),
-                         patch.dict(sys.modules, article_edition=None)):
-            with disabled:
+        scenarios = (
+            (patch.dict(os.environ, ARTICLE_EDITION="0"), "disabled"),
+            (patch("articles.Path.exists", return_value=True), "disabled"),
+            (patch.dict(sys.modules, article_edition=None), "fallback"),
+        )
+        for switch, expected in scenarios:
+            with switch:
                 for url, marker in (("/stati", '<div class="list">'), (path, '<p class="dates">'),
                                     ("/", 'href="/request"'), ("/request", "<form")):
                     response = await self.client.get(url)
                     self.assertEqual(response.status, 200, url)
                     self.assertIn(marker, await response.text(), url)
+                    self.assertEqual(response.headers.get("X-Article-Edition"),
+                                     expected if url.startswith("/stati") else None)
+        self.assertEqual((await self.client.get("/stati")).headers["X-Article-Edition"], "editorial")
         self.assertIn('rel="author"', await (await self.client.get(path)).text())
 
     async def test_home_links_to_articles(self):
