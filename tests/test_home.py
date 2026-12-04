@@ -32,6 +32,18 @@ class HomeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("no-cache", r.headers.get("Cache-Control", ""))
         return await r.text()
 
+    async def test_renderer_failure_serves_saved_home_and_request_still_opens(self):
+        with mock.patch("homecards.cards_html", side_effect=RuntimeError("test render failure")):
+            with self.assertLogs("webserver", level="ERROR"):
+                response = await self.client.get("/")
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get("X-Home-Recovery"), "1")
+            body = await response.text()
+            for service in ("walk", "sitter", "boarding", "taxi"):
+                self.assertIn(f'href="/request?service={service}"', body)
+            self.assertIn('href="/stati"', body)
+            self.assertEqual((await self.client.get("/request")).status, 200)
+
     async def test_home_text_and_services(self):
         t = await self.home()
         for must in ("Зооконсьерж", "Подбираем специалистов под вашего питомца", "Выгул", "Зооняня", "Передержка", "Зоотакси",
