@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Тестовая заявка · Зооконсьерж</title><link rel="stylesheet" href="/brand.css"><link rel="stylesheet" href="desk.css">
+<script src="beta.js" defer></script></head><body><main>
+<h1>Тестовая заявка</h1>
+<p>Бета «Зооконсьерж». Укажите район и условия ухода. Контактные данные здесь не нужны.</p>
+<form id="signup" class="panel">
+  <label>Имя<input name="name" maxlength="80" required></label>
+  <label>Код приглашения<input name="invite" type="password" maxlength="128" required></label>
+  <button class="primary">Зарегистрироваться</button>
+</form>
+<form id="order" class="panel" hidden>
+  <label>Услуга<input name="service" maxlength="120" required></label>
+  <label>Питомец<input name="pet" maxlength="120" required></label>
+  <label>Район<input name="area" maxlength="100" required></label>
+  <label>Даты и время<input name="schedule" maxlength="160" required></label>
+  <label>Что нужно сделать<textarea name="care" maxlength="1200" required></textarea></label>
+  <button class="primary">Передать заявку в бету</button>
+</form>
+<p id="feedback" role="status"></p>
+</main></body></html>

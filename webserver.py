@@ -148,6 +148,8 @@ def make_app() -> web.Application:
     webchat.setup(app)
     cabinet.setup(app)
     portal.setup(app)
+    import request_desk
+    request_desk.setup(app)
     seo.setup(app)
     import servicepages
     servicepages.setup(app)

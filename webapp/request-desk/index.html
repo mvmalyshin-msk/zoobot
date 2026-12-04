@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Работа с заявками · Зооконсьерж</title>
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="desk.css">
+<script src="ai.js" defer></script>
+<script src="intake.js" defer></script>
+<script src="tools.js" defer></script>
+<script src="desk.js" defer></script>
+</head>
+<body>
+<header><div class="top"><div><a class="brand" href="#desk"><span class="zoo">Зоо</span>консьерж</a><small>Пульт администратора</small></div><nav aria-label="Инструменты"><a href="https://zookonsierz-maksimvasilevich.msk1.amvera.tech/w/?from=crm">Мой помощник</a><a href="#desk" aria-current="page">Работа с заявками</a></nav></div></header>
+<main id="desk">
+  <div class="intro"><h1>Работа с заявками</h1><p>Закрытая бета</p></div>
+  <div class="layout">
+    <aside aria-label="Входящие заявки">
+      <h2>Входящие</h2>
+      <label class="sr" for="source">Источник заявки</label>
+      <select id="source"><option value="">Все источники</option><option>Сайт</option><option>зооCRM</option><option>Бета</option></select>
+      <div id="inbox"></div>
+      <details id="beta-inbox" data-managed="1" hidden><summary>Принять заявки беты</summary>
+        <p><a href="/request-desk/beta.html">Форма для второго телефона</a></p><p id="beta-invite"></p><form id="beta-login"><label>Импорт с сайта <select id="beta-origin"><option value="">Не импортировать</option><option value="site">По номеру заявки</option></select></label><label>Номер заявки<input id="beta-origin-id" type="number" min="1" step="1"></label>
+        
+        <button>Загрузить заявки</button><p id="beta-import-status" role="status"></p></form>
+      </details>
+    </aside>
+    <section class="workspace" aria-labelledby="case-title">
+      <div id="case"></div>
+      <div id="desk-tools"></div>
+      <ol class="steps"><li id="customer-step">1. Условия с клиентом</li><li id="provider-step">2. Исполнитель</li><li id="sync-step">3. Сверка сторон</li></ol>
+      <div id="workflow"></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>
