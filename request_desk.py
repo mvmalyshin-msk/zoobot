@@ -75,6 +75,35 @@ async def submit(request):
     return reply({"id": request_id}, 201)
 
 
+async def site_inbox():
+    return await db.fetch_all("""
+        SELECT w.id, coalesce(s.name, 'Услуга уточняется') AS service,
+               w.address AS place, w.when_text AS schedule
+        FROM web_requests w LEFT JOIN services s ON s.id=w.service_id
+        WHERE w.status IN ('new', 'contacted') ORDER BY w.id DESC LIMIT 50
+    """)
+
+
+async def matching_providers(category, place):
+    if category not in {"walk", "sitter", "boarding", "taxi"} or not place or len(place) > 200:
+        return []
+    entries = await db.fetch_all("""
+        SELECT id, name, services, districts, rate_type, rate_value
+        FROM executors WHERE active=1 ORDER BY name, id LIMIT 500
+    """)
+    location = " ".join(place.casefold().replace("ё", "е").split())
+    matched = []
+    for row in entries:
+        services = {part.strip() for part in (row["services"] or "").split(",")}
+        districts = [part.strip() for part in (row["districts"] or "").split(",") if part.strip()]
+        areas = [part for part in districts if part.casefold().replace("ё", "е") in location]
+        if category not in services or not areas:
+            continue
+        matched.append({"id": row["id"], "name": row["name"], "area": ", ".join(areas),
+                        "rate": row["rate_value"] if row["rate_type"] == "fixed" else None})
+    return matched[:30]
+
+
 async def admin_api(request):
     if not await portal._admin(request) or not portal._same_origin(request):
         return reply({"error": "Войдите как администратор."}, 403)
@@ -83,6 +112,10 @@ async def admin_api(request):
         return reply({"code": await call("invitation")})
     if request.method == "GET" and action == "requests":
         return reply(await call("list_requests"))
+    if request.method == "GET" and action == "site-inbox":
+        return reply(await site_inbox())
+    if request.method == "GET" and action == "providers":
+        return reply(await matching_providers(request.query.get("category", ""), request.query.get("place", "")))
     if request.method == "GET" and action == "market-bands":
         return reply([{"tier": tier, "count": 0, "range": None} for tier in ("Эконом", "Комфорт", "Профессиональный")])
     if request.method == "POST" and action == "draft-ai":

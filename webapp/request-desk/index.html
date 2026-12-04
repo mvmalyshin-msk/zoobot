@@ -20,7 +20,7 @@
       <h2>Входящие</h2>
       <label class="sr" for="source">Источник заявки</label>
       <select id="source"><option value="">Все источники</option><option>Сайт</option><option>зооCRM</option><option>Бета</option></select>
-      <div id="inbox"></div>
+      <div id="inbox"></div><details id="site-queue"><summary>Входящие с клиентского сайта</summary><div id="site-items"></div></details>
       <details id="beta-inbox" data-managed="1" hidden><summary>Принять заявки беты</summary>
         <p><a href="/request-desk/beta.html">Форма для второго телефона</a></p><p id="beta-invite"></p><form id="beta-login"><label>Импорт с сайта <select id="beta-origin"><option value="">Не импортировать</option><option value="site">По номеру заявки</option></select></label><label>Номер заявки<input id="beta-origin-id" type="number" min="1" step="1"></label>
         

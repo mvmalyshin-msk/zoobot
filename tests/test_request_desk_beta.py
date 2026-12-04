@@ -48,3 +48,19 @@ class Beta(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual((await client.post("/request-desk/api/workspace", json=payload)).status, 200)
                     self.assertEqual((await client.post("/request-desk/api/workspace", json=payload)).status, 409)
                     self.assertEqual((await client.post("/request-desk/api/draft-ai", json={})).status, 503)
+                    source = [{"id":18, "service":"Зооняня", "place":"Сокол", "schedule":"вечер"}]
+                    with patch.object(request_desk.db, "fetch_all", AsyncMock(return_value=source)):
+                        response = await client.get("/request-desk/api/site-inbox")
+                        self.assertEqual(await response.json(), source)
+                    candidates = [
+                        {"id":7, "name":"Анна", "services":"sitter", "districts":"Сокол, Аэропорт", "rate_type":"fixed", "rate_value":800},
+                        {"id":8, "name":"Борис", "services":"walk", "districts":"Сокол", "rate_type":"fixed", "rate_value":900},
+                        {"id":9, "name":"Вера", "services":"sitter", "districts":"Алтуфьево", "rate_type":"percent", "rate_value":70},
+                    ]
+                    with patch.object(request_desk.db, "fetch_all", AsyncMock(return_value=candidates)):
+                        response = await client.get("/request-desk/api/providers?category=sitter&place=Сокол")
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual([x["id"] for x in await response.json()], [7])
+                    admin.return_value = None
+                    self.assertEqual((await client.get("/request-desk/api/site-inbox")).status, 403)
+                    self.assertEqual((await client.get("/request-desk/api/providers")).status, 403)
