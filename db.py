@@ -20,6 +20,14 @@ SCHEMA_FILE = Path(__file__).parent / "schema.sql"
 # Будущие миграции добавляем сюда. Пример:
 # MIGRATIONS = {2: "ALTER TABLE orders ADD COLUMN comment TEXT;"}
 MIGRATIONS: dict[int, str] = {
+    # Заявка с сайта → визит собственного счётчика.
+    36: """
+    CREATE TABLE IF NOT EXISTS article_request_sessions (
+        request_id INTEGER PRIMARY KEY REFERENCES web_requests(id) ON DELETE CASCADE,
+        sid TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_article_request_sid ON article_request_sessions(sid);
+    """,
     # 2: проверка адреса по карте. outside_mkad у клиента — «адрес из профиля за МКАД»;
     #    address_unverified у заказа — карта была недоступна или клиент оставил адрес как написал.
     2: """

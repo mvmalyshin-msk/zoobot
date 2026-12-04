@@ -12,6 +12,7 @@ from datetime import date, datetime
 
 from aiohttp import web
 
+import article_funnel
 import db
 import matching
 import geo
@@ -651,6 +652,7 @@ async def post_form(request: web.Request) -> web.Response:
         rid = cur.lastrowid
     if clean["nonce"]:
         SEEN[clean["nonce"]] = (now, rid)
+    await article_funnel.link_request(rid, form.get("analytics_sid"))
     text = "\n".join(filter(None, [
         f"🌐 Заявка с сайта №{rid}" + (" · ⚡ ЭКСПРЕСС: срочно, свяжитесь с клиентом сразу" if clean.get("express") else ""),
         f"Услуга: {svc['name']} (от {rub(svc.get('from_price', svc['base_price']))} для клиента)",

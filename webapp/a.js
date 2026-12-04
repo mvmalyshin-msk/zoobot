@@ -11,7 +11,11 @@
 
   var S = load(), now = Date.now();
   if (!S.v) S.v = rnd();
-  if (!S.s || !S.t || now - S.t > 1800000) S.s = rnd();   // новая «сессия» после 30 минут тишины
+  var newVisit = !S.s || !S.t || now - S.t > 1800000;
+  if (newVisit) {
+    S.s = rnd();
+    S.article = location.pathname.indexOf("/stati/") === 0;
+  }
   S.t = now; save(S);
 
   var path = location.pathname, Q = [], act = 0, last = now, seen = {}, maxScroll = 0, left = false;
@@ -26,9 +30,28 @@
 
   // просмотр страницы: откуда пришли (только сайт-источник, без адресов страниц) и метки utm_source
   var ref = "";
-  try { var u = new URL(document.referrer); if (u.host && u.host !== location.host) ref = u.host.replace(/^www\./, ""); } catch (e) {}
-  var utm = ""; try { utm = new URLSearchParams(location.search).get("utm_source") || ""; } catch (e) {}
-  ev("pv", { r: ref || utm.slice(0, 40), w: window.innerWidth, ti: (document.title || "").slice(0, 80) });
+  try {
+    var u = new URL(document.referrer);
+    if (u.host && u.host !== location.host) {
+      ref = u.host.replace(/^www\./, "");
+      if ((ref === "yandex.ru" || ref === "yandex.com") && u.pathname.indexOf("/maps") === 0) ref = "maps:yandex";
+    }
+  } catch (e) {}
+  var utm = "";
+  try {
+    var query = new URLSearchParams(location.search);
+    utm = (query.get("utm_source") || "").slice(0, 40);
+    var medium = (query.get("utm_medium") || "").toLowerCase();
+    if (query.has("gclid") || query.has("yclid") || /^(cpc|ppc|cpm|paid(_search|_social)?)$/.test(medium)) ref = "ads";
+  } catch (e) {}
+  ev("pv", { r: ref || utm, f: newVisit && S.article, w: window.innerWidth, ti: (document.title || "").slice(0, 80) });
+  if (newVisit || path.indexOf("/stati/") === 0) flush();
+
+  if (S.article) {
+    document.querySelectorAll('form[method="post"][action="/request"]').forEach(function (form) {
+      form.addEventListener("formdata", function (e) { e.formData.set("analytics_sid", S.s); });
+    });
+  }
 
   // нажатия: текст кнопки или ссылки и куда она ведёт; содержимое полей не читаем
   document.addEventListener("click", function (e) {
