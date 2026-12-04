@@ -49,7 +49,6 @@ def _article_meta(article: dict, today: date) -> str:
 
 
 ARTICLE_CSS = """
-.editorial-arrow{color:#8f493b;font-size:.95rem;font-weight:700;white-space:nowrap;text-underline-offset:3px}
 .editorial-recent-list,.editorial-archive-list{list-style:none;padding:0;margin:0}
 .editorial-recent-list a,.editorial-archive-list a{color:var(--ink);font-weight:700;text-decoration:none;text-underline-offset:3px}
 .editorial-recent-list a:hover,.editorial-archive-list a:hover{color:#8f493b;text-decoration:underline}
@@ -74,8 +73,7 @@ main.editorial-index{max-width:1000px}
 .editorial-month h3{font-size:1rem;color:#704d3f;margin:0}
 .editorial-archive-list li{padding:10px 0;border-bottom:1px solid #eadfce}
 .editorial-archive-list li:first-child{padding-top:0}
-.art .editorial-breadcrumb{color:var(--mute);font-size:.9rem}
-.editorial-breadcrumb a,.editorial-byline a{color:#8f493b;text-underline-offset:3px}
+.editorial-byline a{color:#8f493b;text-underline-offset:3px}
 .editorial-byline{border-bottom:1px solid #e6d9c8;margin:0 0 18px;padding:0 0 12px}
 .editorial-byline>a{display:inline-block;font-size:.94rem;font-weight:700;margin-bottom:4px}
 .editorial-byline .editorial-meta{margin:0}
