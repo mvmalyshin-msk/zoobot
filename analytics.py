@@ -20,6 +20,7 @@ from aiohttp import web
 from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message
 
+import article_funnel
 import db
 import portal
 import webchat
@@ -101,6 +102,10 @@ def source_label(ref: str | None) -> str:
     ref = (ref or "").strip().lower()
     if not ref:
         return DIRECT
+    if ref == "ads":
+        return "Реклама с меткой"
+    if ref == "maps:yandex":
+        return "Яндекс Карты"
     for key, name in _SOURCES:
         if key in ref:
             return name
@@ -183,7 +188,11 @@ async def api_own_vid(request: web.Request, uid: int) -> web.Response:
     if not _ID.match(vid):
         return web.json_response({"error": "bad"}, status=400)
     await db.execute("INSERT OR IGNORE INTO analytics_ignore_vid (vid) VALUES (?)", (vid,))
-    await db.execute("DELETE FROM analytics_events WHERE source='web' AND vid=?", (vid,))
+    async with db.transaction() as conn:
+        await conn.execute(
+            "DELETE FROM article_request_sessions WHERE sid IN "
+            "(SELECT sid FROM analytics_events WHERE source='web' AND vid=?)", (vid,))
+        await conn.execute("DELETE FROM analytics_events WHERE source='web' AND vid=?", (vid,))
     _ignored_vids.add(vid)
     return web.json_response({"ok": True})
 
@@ -191,7 +200,9 @@ async def api_own_vid(request: web.Request, uid: int) -> web.Response:
 @portal.admin_page
 async def api_reset(request: web.Request, uid: int) -> web.Response:
     """Начать с чистого листа: стирает журнал посещений сайта (бота не трогает); свои устройства остаются помеченными."""
-    await db.execute("DELETE FROM analytics_events WHERE source='web'")
+    async with db.transaction() as conn:
+        await conn.execute("DELETE FROM article_request_sessions")
+        await conn.execute("DELETE FROM analytics_events WHERE source='web'")
     return web.json_response({"ok": True})
 
 
@@ -245,6 +256,8 @@ async def post_event(request: web.Request) -> web.Response:
         t = it["t"]
         value = _int(it.get("n")) if t in ("scroll", "ping", "leave") else None
         target = _clip(it.get("g"), 120) if t in ("click", "focus", "submit") else None
+        if t == "pv" and it.get("f") is True and path.startswith("/stati/") and article_funnel.enabled():
+            target = "article_funnel"
         ref = _clip(it.get("r"), 80) if t == "pv" else None
         rows.append((vid, sid, t, path, target, value, dev, br, os_, ref))
     if rows:
@@ -505,6 +518,10 @@ CSS = """<style>
 .an-days div:hover::after{content:attr(title);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:2px 6px;border-radius:6px;font-size:12px;white-space:nowrap}
 .an-ax{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;padding:2px 4px}
 .an-fun .an-row .bar i{background:var(--nanny)}
+.an-table{overflow-x:auto}.an-table table{width:100%;border-collapse:collapse;font-size:14px}
+.an-table th,.an-table td{text-align:right;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.an-table th:first-child,.an-table td:first-child{text-align:left;white-space:normal;min-width:16rem}
+.an-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 @media(min-width:700px){.an-cards{grid-template-columns:repeat(4,1fr)}}
 </style>"""
 
@@ -559,9 +576,49 @@ def _hours_chart(hours) -> str:
     return f'<div class="an-days">{bars}</div><div class="an-ax"><span>0:00</span><span>12:00</span><span>23:00</span></div>'
 
 
-def render(m: dict) -> str:
+def _article_report(rows: list[dict], period: str, channel: str) -> str:
+    from articles import ARTICLES
+
+    e = portal._e
+    options = "".join(
+        f'<option value="{key}"{" selected" if key == channel else ""}>{e(label)}</option>'
+        for key, label in {"": "Все источники", **article_funnel.CHANNELS}.items()
+    )
+    filters = (f'<form method="get" action="/portal/analytics" class="an-filter">'
+               f'<input type="hidden" name="p" value="{period}">'
+               f'<label for="an-channel">Источник</label><select id="an-channel" name="channel">{options}</select>'
+               '<button type="submit" class="btn small">Показать</button></form>')
+    table_rows = []
+    for row in rows:
+        path = row["path"]
+        if path not in ARTICLES:
+            continue
+        rate = f'{100 * row["converted"] / row["measured"]:.1f} %' if row["measured"] else "—"
+        numbers = ("visitors", "visits", "opened", "measured", "requests", "orders", "completed", "cancelled")
+        cells = "".join(f'<td>{row[key]}</td>' for key in numbers)
+        table_rows.append(
+            f'<tr><td><a href="{e(path)}">{e(ARTICLES[path]["h1"])}</a>'
+            f'<br><small>{e(article_funnel.CHANNELS[row["channel"]])}</small></td>'
+            f'{cells}<td>{rate}</td></tr>'
+        )
+    table = '<p class="muted">За выбранный период входов через статьи пока нет.</p>'
+    if table_rows:
+        headings = ("Статья и источник", "Посетители", "Визиты", "Открыли форму", "Визиты со связью", "Заявки приняты",
+                    "Заказы созданы", "Выполнены", "Отменены", "Визиты с заявкой")
+        table = ('<div class="an-table"><table aria-label="Результаты по статьям"><thead><tr>'
+                 + "".join(f'<th scope="col">{label}</th>' for label in headings)
+                 + '</tr></thead><tbody>' + "".join(table_rows) + '</tbody></table></div>')
+    return _block(
+        "Что принесли статьи", filters + table,
+        "Период считается по дате входа. Учитываем первую страницу визита, принятые заявки в этом визите "
+        "и текущие статусы связанных заказов. Долю визитов с заявкой считаем по визитам со связью. "
+        "Яндекс и Google определяются по переходу с их доменов. Источник иногда скрыт браузером.",
+    )
+
+
+def render(m: dict, article_report: str = "", channel: str = "") -> str:
     src, per = m["source"], m["period"]
-    tabs = "".join(f'<a class="{"on" if k == per else ""}" href="/portal/analytics?src={src}&p={k}">{v[0]}</a>' for k, v in PERIODS.items())
+    tabs = "".join(f'<a class="{"on" if k == per else ""}" href="/portal/analytics?src={src}&p={k}{f"&amp;channel={channel}" if src == "web" and channel else ""}">{v[0]}</a>' for k, v in PERIODS.items())
     srcs = "".join(f'<a class="{"on" if k == src else ""}" href="/portal/analytics?src={k}&p={per}">{v}</a>'
                    for k, v in (("web", "🌐 Сайт"), ("bot", "🤖 Бот")))
     cards = [("Посетители", m["visitors"], "уникальных людей"), ("Сессии", m["sessions"], "визитов (до 30 мин тишины)")]
@@ -576,7 +633,7 @@ def render(m: dict) -> str:
             '<div class="an-cards">' + "".join(f'<div class="an-card"><b>{v}</b>{portal._e(k)}<br><span>{portal._e(h)}</span></div>' for k, v, h in cards) + "</div>",
             _block("Посетители по дням", _days_chart(m["days"])), _block("В какое время заходят", _hours_chart(m["hours"]), "число визитов по часам (местное время)")]
     if src == "web":
-        html += [
+        html += [article_report,
             _block("Популярные страницы", _rows(m["pages"], "path", "views", extra=lambda i: f"{i['visitors']} чел. · на странице ≈ {dur_text(i['avg_s'])}"),
                    "просмотры; рядом — сколько людей и сколько секунд в среднем провели"),
             _block("Куда нажимали", _rows(m["clicks"], "target", "n", extra=lambda i: f"{i['people']} чел."), "кнопки и ссылки: текст → куда ведёт"),
@@ -613,7 +670,17 @@ async def analytics_page(request: web.Request, uid: int) -> web.Response:
     src = src if src in ("web", "bot") else "web"
     per = request.query.get("p", "7")
     per = per if per in PERIODS else "7"
-    body = f"<h1>Аналитика</h1>{render(await collect(src, per))}"
+    channel = request.query.get("channel", "")
+    channel = channel if channel in article_funnel.CHANNELS else ""
+    report = ""
+    if src == "web" and article_funnel.enabled():
+        try:
+            rows = await article_funnel.collect(since_for(per), channel)
+            report = _article_report(rows, per, channel)
+        except Exception:
+            log.exception("Не удалось собрать воронку по статьям")
+            report = _block("Что принесли статьи", '<p class="muted">Отчёт временно недоступен.</p>')
+    body = f"<h1>Аналитика</h1>{render(await collect(src, per), report, channel)}"
     return portal._html_resp(portal.page("Аналитика", body, "stats"))
 
 
