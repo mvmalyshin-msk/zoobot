@@ -1,5 +1,4 @@
 const orders = [];
-const providers = [];
 function initialState(order) {
   return {
   terms: [order.service, order.pet, order.place, order.time, order.care].join('\n'),
@@ -214,16 +213,34 @@ function showProviders(item) {
   showSync(item);
 }
 
-function showMatches(item) {
+async function showMatches(item) {
   const matches = get('matches');
   matches.replaceChildren();
   if (item.channel === 'База исполнителей') {
-    const route = item.agreed.toLowerCase();
-    const candidates = providers.filter(person => person.skill === active.skill &&
-      (route.includes(person.area.toLowerCase()) || active.skill === 'Межгород' && route.includes('сочи') && route.includes('балаших')) &&
-      (!item.sceneBreed?.trim() || sceneProfiles.some(profile => profile.name === person.name &&
-        profile.breeds.includes(item.sceneBreed.trim().toLowerCase()))));
-    if (!candidates.length) matches.textContent = 'В учебной базе нет совпадений по услуге и району. Можно выбрать внешнюю площадку.';
+    const order = active;
+    const category = Object.entries({sitter:/нян|визит/i, boarding:/передерж|гостиниц/i, walk:/выгул/i, taxi:/такси|перевоз/i})
+      .find(([, pattern]) => pattern.test(order.service))?.[0];
+    const query = new URLSearchParams({category:category || '', place:order.area});
+    const message = document.createElement('p');
+    message.textContent = 'Проверяю базу исполнителей…';
+    matches.append(message);
+    let candidates;
+    try {
+      const response = await fetch('/request-desk/api/providers?' + query);
+      if (!response.ok) throw new Error();
+      candidates = await response.json();
+    } catch {
+      message.textContent = 'База исполнителей сейчас недоступна.';
+      return;
+    }
+    if (!matches.isConnected || active !== order || item.channel !== 'База исполнителей') return;
+    message.textContent = candidates.length
+      ? 'Совпадение по услуге и району. Опыт с породой, даты и ставку нужно подтвердить.'
+      : 'Совпадений по услуге и району не найдено. Проверьте адрес или выберите внешнюю площадку.';
+    for (const candidate of candidates) {
+      candidate.notes = candidate.rate ? 'Ставка в анкете: ' + money(candidate.rate) + ' за заказ. Требует подтверждения.'
+        : 'Фиксированная ставка в анкете не указана.';
+    }
     if (candidates.length) {
       const review = document.createElement('button');
       review.textContent = 'Оценить кандидатов с ИИ';
@@ -245,7 +262,7 @@ function showMatches(item) {
       note.textContent = provider.notes;
       const button = document.createElement('button');
       button.textContent = 'Подготовить запрос';
-      button.onclick = () => { selectProvider(item, provider.name); };
+      button.onclick = () => { item.providerNotes = provider.notes; selectProvider(item, provider.name); };
       row.append(name, note, button);
       matches.append(row);
     }
@@ -262,6 +279,7 @@ function showMatches(item) {
     get('attach').onclick = () => {
       const candidate = get('candidate').value.trim();
       if (!candidate) { get('candidate').focus(); return; }
+      item.providerNotes = '';
       selectProvider(item, candidate);
     };
   }
@@ -298,7 +316,7 @@ function showRequest(item) {
     const example = 'Здравствуйте! Ищем исполнителя на заявку ' + active.id + '.\n' + providerTerms +
       '\n\nПодтвердите доступность, опыт по задаче и полную стоимость.';
     const text = await prepare(event.currentTarget, get('request-status'), 'provider',
-      {terms:providerTerms, experience:providers.find(person => person.name === provider)?.notes}, example);
+      {terms:providerTerms, experience:item.providerNotes}, example);
     if (!text || state.get(active.id) !== item || item.provider !== provider) return;
     item.requests[key] = text;
     get('provider-message').value = text;
@@ -430,13 +448,16 @@ if (location.protocol !== 'file:') {
     try {
       const key = get('beta-admin-key')?.value || '';
       const source = get('beta-origin')?.value;
+      let importedId;
       if (source) {
         const id = Number(get('beta-origin-id').value);
         const imported = await fetch('/request-desk/api/import', {
           method:'POST', headers:{'Content-Type':'application/json', Authorization:'Bearer ' + key},
           body:JSON.stringify({source, id:String(id)}),
         });
-        if (!imported.ok) throw new Error((await imported.json()).error);
+        const payload = await imported.json();
+        if (!imported.ok) throw new Error(payload.error);
+        importedId = payload.id;
       }
       const response = await fetch('/request-desk/api/requests', {
         headers:{Authorization:'Bearer ' + key},
@@ -460,8 +481,9 @@ if (location.protocol !== 'file:') {
         enqueueIntake(order);
         added += 1;
       }
-      get('source').value = result[0]?.source || 'Бета';
-      const newest = result.length && orders.find(order => order.id === 'Б-' + result[0].id);
+      const selectedId = importedId || result[0]?.id;
+      const newest = orders.find(order => order.betaId === selectedId);
+      get('source').value = newest?.source || 'Бета';
       if (newest) { active = newest; render(); }
       else get('inbox').textContent = 'Заявок беты пока нет.';
       status.textContent = 'Новых заявок: ' + added + '.';
@@ -477,4 +499,34 @@ if (get('beta-inbox')?.dataset.managed) {
   fetch('/request-desk/api/invitation').then(response => response.ok ? response.json() : null)
     .then(data => { if (data) get('beta-invite').textContent = 'Код приглашения: ' + data.code; }).catch(() => {});
   get('beta-login').requestSubmit();
+}
+
+async function refreshSiteInbox() {
+  const panel = get('site-items');
+  try {
+    const response = await fetch('/request-desk/api/site-inbox');
+    if (!response.ok) throw new Error();
+    const rows = await response.json();
+    panel.replaceChildren();
+    if (!rows.length) panel.textContent = 'Входящих заявок пока нет.';
+    for (const row of rows) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'inbox-item';
+      button.textContent = '№' + row.id + ' · ' + row.service + ' · ' + [row.place, row.schedule].filter(Boolean).join(' · ');
+      button.onclick = () => {
+        get('beta-inbox').open = true;
+        get('beta-origin').value = 'site';
+        get('beta-origin-id').value = row.id;
+        get('beta-login').requestSubmit();
+      };
+      panel.append(button);
+    }
+  } catch {
+    panel.textContent = 'Не удалось прочитать заявки сайта.';
+  }
+}
+if (get('site-items')) {
+  refreshSiteInbox();
+  setInterval(() => { if (!document.hidden) refreshSiteInbox(); }, 30000);
 }
