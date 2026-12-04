@@ -1,5 +1,7 @@
 """Памятки для владельцев питомцев в Москве и Подмосковье."""
 
+from december_guides import DECEMBER_GUIDES
+
 LOCAL_GUIDES = {
     "/stati/s-sobakoy-v-metro-mcd-avtobus": {
         "published": "2026-12-04",
@@ -331,3 +333,5 @@ LOCAL_GUIDES = {
         ],
     },
 }
+
+LOCAL_GUIDES.update(DECEMBER_GUIDES)
