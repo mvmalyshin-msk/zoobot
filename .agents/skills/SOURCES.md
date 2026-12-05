@@ -8,3 +8,8 @@
 | trendspyg | [aahl/skills](https://github.com/aahl/skills/tree/47edd621dff44253677d2ed14c223393ca020407/skills/trendspyg) |
 
 В рабочее дерево перенесены Markdown-инструкции и текстовые приложения. Лицензии поставляются рядом с навыками.
+
+| Навыки для подготовки и редактуры |
+| --- |
+| story-pitch, interview-prep, source-verification — [Journalism Core](https://github.com/jamditis/claude-skills-journalism/tree/dc20f2fcce314195ff3bf6b5057f36153df293eb/journalism-core/skills) |
+| humanizer-ru — [русскоязычный Humanizer](https://github.com/Asandress/humanizer-ru/tree/23a88b4428a684a434b0984dbe90c372779763fd) |
