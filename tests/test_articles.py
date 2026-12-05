@@ -63,7 +63,8 @@ class Articles(unittest.IsolatedAsyncioTestCase):
             self.assertIn(path + "</loc>", x)
 
     async def test_archive_groups_articles_and_filters_by_topic(self):
-        today = date(2026, 12, 4)
+        today = max(date.fromisoformat(article.get("published", articles.PUBLISHED))
+                    for article in articles.ARTICLES.values())
         archive = article_edition.render_index("https://zoo.example", today=today)
         dates = re.findall(r'<time datetime="([^"]+)">', archive)
         self.assertEqual(len(dates), len(articles.ARTICLES))
