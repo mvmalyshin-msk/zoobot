@@ -21,6 +21,7 @@ from aiohttp import web
 import brand
 import ribbons
 import db
+import map_stats
 import executors_web
 import mailer
 import matching
@@ -798,7 +799,7 @@ async def order_page(request: web.Request, uid: int) -> web.Response:
     st_text = cancel_label(who_cancel) if o["status"] == "cancelled" else texts.STATUS_LABELS[o["status"]]
     stbar = f'<div class="stbar {STATUS_CLASS[o["status"]]}">{TICK if o["status"] == "completed" else ""}<span>{_e(st_text)}</span></div>'
     body = (f'<h1>Заказ №{o["id"]} <span class="src">{SOURCES[_source(o["client_tg_id"])]}</span>{' <span class="xbadge">⚡ ЭКСПРЕСС</span>' if o.get("express") else ""}</h1>'
-            f'{stbar}{reg}{nav_html}'
+            f'{stbar}{reg}{nav_html}{map_stats.source_form(o.get("map_source"))}'
             f'<div class="card pre">{_e(orders.order_card(o, for_staff=True))}</div>'
             f'{_actions(o, execs, room_open)}<div class="actions">{"".join(links)}</div>{room_html}'
             f'<h2>История</h2>{hist_html}')
@@ -815,6 +816,10 @@ async def order_action(request: web.Request, uid: int) -> web.Response:
         return web.Response(status=404)
     oid, bot = int(oid_s), request.app["bot"]
     form = await request.post()
+    map_action = form.get("map_source_action")
+    if map_action in ("mark_2gis", "clear_2gis"):
+        await db.execute("UPDATE orders SET map_source=? WHERE id=?", ("2gis" if map_action == "mark_2gis" else None, oid))
+        return _redirect(f"/portal/order/{oid}", "Источник обновлён.")
     action = str(form.get("action", ""))
     actor = f"portal:{uid}"
     from handlers import admin as admin_h
@@ -905,7 +910,7 @@ async def request_page(request: web.Request, uid: int) -> web.Response:
                    f'<button class="btn primary">Сохранить</button></form>')
     body = (f'<h1>Заявка с сайта №{r["id"]} <span class="src">{_e(site)}</span>{' <span class="xbadge">⚡ ЭКСПРЕСС</span>' if r["express"] else ""}</h1>{reg}{pager}<div class="card pre">{_e(info)}\n{_e(chr(10).join(who))}</div>'
             f'<div class="actions">{chat}{call_link(r["phone"], r["name"] or "", "btn small")}'
-            f'{sms_link(r["phone"])}</div>' + status_form + mk + cancel + same_html)
+            f'{sms_link(r["phone"])}</div>' + map_stats.source_form(r["map_source"]) + status_form + mk + cancel + same_html)
     return _html_resp(page(f"Заявка №{r['id']}", body, "orders", request.query.get("m")))
 
 
@@ -915,6 +920,11 @@ async def request_action(request: web.Request, uid: int) -> web.Response:
     if not rid.isdigit():
         return web.Response(status=404)
     form = await request.post()
+    map_action = form.get("map_source_action")
+    if map_action in ("mark_2gis", "clear_2gis"):
+        await db.execute("UPDATE web_requests SET map_source=? WHERE id=?",
+                         ("2gis" if map_action == "mark_2gis" else None, int(rid)))
+        return _redirect(f"/portal/request/{rid}", "Источник обновлён.")
     if form.get("make_order"):
         try:
             start = datetime.strptime(str(form.get("start", "")), "%Y-%m-%dT%H:%M").replace(tzinfo=config.tz)

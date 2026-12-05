@@ -15,6 +15,7 @@ from aiohttp import web
 import article_funnel
 import db
 import matching
+import map_stats
 import geo
 import profanity
 import timerules
@@ -645,10 +646,10 @@ async def post_form(request: web.Request) -> web.Response:
         await conn.execute("UPDATE users SET phone=COALESCE(phone, ?), name=COALESCE(name, ?) WHERE tg_id=?",
                            (clean["phone"], clean["name"], web_uid))
         cur = await conn.execute(
-            """INSERT INTO web_requests (service_id, name, phone, address, when_text, pet, comment, web_uid, ip, device, express, match_tier)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+            """INSERT INTO web_requests (service_id, name, phone, address, when_text, pet, comment, web_uid, ip, device, express, match_tier, map_source)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (svc["id"], clean["name"], clean["phone"], clean["address"], clean["when"],
-             clean["pet"], clean["comment"], web_uid, ip, device, 1 if clean.get("express") else 0, clean["match_tier"] or None))
+             clean["pet"], clean["comment"], web_uid, ip, device, 1 if clean.get("express") else 0, clean["match_tier"] or None, map_stats.request_source(request)))
         rid = cur.lastrowid
     if clean["nonce"]:
         SEEN[clean["nonce"]] = (now, rid)

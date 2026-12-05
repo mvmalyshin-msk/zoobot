@@ -13,7 +13,7 @@ import logging
 import re
 import time
 import uuid
-from datetime import datetime, time as dtime, timedelta, timezone
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 
 from aiohttp import web
@@ -22,6 +22,7 @@ from aiogram.types import CallbackQuery, Message
 
 import article_funnel
 import db
+import map_stats
 import portal
 import webchat
 from config import config
@@ -664,6 +665,53 @@ def render(m: dict, article_report: str = "", channel: str = "") -> str:
     return "".join(html)
 
 
+async def _map_report(period):
+    saved = await db.fetch_one("SELECT value FROM kv WHERE key='map_ad_period'")
+    today = datetime.now(config.tz).date().isoformat()
+    start, end, spend = json.loads(saved["value"]) if saved else (today, today, None)
+    figures = await map_stats.totals(start, end)
+    completed = figures["completed"]
+    cost = f"{spend / completed:,.2f} ₽" if spend is not None and completed else "—"
+    paid_count = figures["paid_completed"]
+    paid_cost = f"{spend / paid_count:,.2f} ₽" if spend is not None and paid_count else "—"
+    fields = (f'<input type="hidden" name="p" value="{period}">'
+              f'<label>С <input type="date" name="start" value="{start}" required></label> '
+              f'<label>По <input type="date" name="end" value="{end}" required></label> '
+              f'<label>Расход, ₽ <input name="spend" type="number" min="0" max="1000000000" '
+              f'value="{spend if spend is not None else ""}" required></label> ')
+    inner = (f'<form method="post" action="/portal/analytics/2gis" class="an-filter">{fields}'
+             '<button class="btn small" type="submit">Сохранить период и расход</button></form>'
+             f'<p>Заявки с сайта — {figures["requests"]} · Созданные заказы — {figures["orders"]} · '
+             f'Выполненные — {completed} · Отменённые — {figures["cancelled"]}</p>'
+             f'<p>Расход на один выполненный заказ из 2ГИС — <b>{cost}</b>.</p>'
+             f'<p>С явной рекламной меткой — {figures["paid_requests"]} заявок и {paid_count} выполненных заказов. '
+             f'Расход на один такой заказ — <b>{paid_cost}</b>.</p>')
+    return _block("2ГИС — заявки, заказы и стоимость", inner,
+                  "Считаем по указанному периоду и дате заявки, а для заказа без связанной заявки — по дате его создания. "
+                  "Заказ и его заявка учитываются один раз. Общий итог включает вручную отмеченные обращения. "
+                  "Детализация платных переходов зависит от меток в существующих ссылках.")
+
+
+@portal.admin_page
+async def save_map_period(request: web.Request, uid: int) -> web.Response:
+    form = await request.post()
+    period = form.get("p", "7")
+    period = period if period in PERIODS else "7"
+    target = f"/portal/analytics?p={period}"
+    try:
+        start, end = (date.fromisoformat(form[key]).isoformat() for key in ("start", "end"))
+        map_stats.period_bounds(start, end)
+        spend = int(form["spend"])
+        if not 0 <= spend <= 1_000_000_000:
+            raise ValueError
+    except (ValueError, KeyError, TypeError, OverflowError):
+        return portal._redirect(target, "Укажите корректные даты и расход целым числом.")
+    await db.execute("INSERT INTO kv(key, value) VALUES('map_ad_period', ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                     (json.dumps([start, end, spend]),))
+    return portal._redirect(target, "Период и расход 2ГИС сохранены.")
+
+
 @portal.admin_page
 async def analytics_page(request: web.Request, uid: int) -> web.Response:
     src = request.query.get("src", "web")
@@ -680,8 +728,10 @@ async def analytics_page(request: web.Request, uid: int) -> web.Response:
         except Exception:
             log.exception("Не удалось собрать воронку по статьям")
             report = _block("Что принесли статьи", '<p class="muted">Отчёт временно недоступен.</p>')
+    if src == "web" and map_stats.enabled():
+        report = await _map_report(per) + report
     body = f"<h1>Аналитика</h1>{render(await collect(src, per), report, channel)}"
-    return portal._html_resp(portal.page("Аналитика", body, "stats"))
+    return portal._html_resp(portal.page("Аналитика", body, "stats", request.query.get("m")))
 
 
 @portal.admin_page
@@ -707,5 +757,6 @@ def setup(app: web.Application) -> None:
 def setup_portal(app: web.Application) -> None:
     app.router.add_get("/portal/analytics", analytics_page)
     app.router.add_get("/portal/analytics.csv", analytics_csv)
+    app.router.add_post("/portal/analytics/2gis", save_map_period)
     app.router.add_post("/portal/api/analytics/own", api_own_vid)
     app.router.add_post("/portal/api/analytics/reset", api_reset)
