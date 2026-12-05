@@ -20,6 +20,8 @@ SCHEMA_FILE = Path(__file__).parent / "schema.sql"
 # Будущие миграции добавляем сюда. Пример:
 # MIGRATIONS = {2: "ALTER TABLE orders ADD COLUMN comment TEXT;"}
 MIGRATIONS: dict[int, str] = {
+    37: "ALTER TABLE web_requests ADD COLUMN map_source TEXT;",
+    38: "ALTER TABLE orders ADD COLUMN map_source TEXT;",
     # Заявка с сайта → визит собственного счётчика.
     36: """
     CREATE TABLE IF NOT EXISTS article_request_sessions (

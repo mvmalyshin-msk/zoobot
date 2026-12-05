@@ -4,6 +4,8 @@
 (WebApp.sendData). Порт задаётся переменной PORT, а публичный адрес — WEBAPP_URL.
 """
 import logging
+
+import map_stats
 import os
 from pathlib import Path
 
@@ -166,7 +168,7 @@ async def _touch_icon(request: web.Request) -> web.Response:
 
 
 def make_app() -> web.Application:
-    app = web.Application(middlewares=[security_middleware, home_recovery, speed_middleware, retired_assistant])
+    app = web.Application(middlewares=[security_middleware, map_stats.remember, home_recovery, speed_middleware, retired_assistant])
     app.router.add_get("/", _index)
     app.router.add_get("/map", _map)
     app.router.add_get("/addr.js", _addr_js)
