@@ -2,6 +2,7 @@
 
 from december_guides import DECEMBER_GUIDES
 from reported_guides import REPORTED_GUIDES
+from trip_guides import TRIP_GUIDES
 
 LOCAL_GUIDES = {
     "/stati/s-sobakoy-v-metro-mcd-avtobus": {
@@ -337,3 +338,4 @@ LOCAL_GUIDES = {
 
 LOCAL_GUIDES.update(DECEMBER_GUIDES)
 LOCAL_GUIDES.update(REPORTED_GUIDES)
+LOCAL_GUIDES.update(TRIP_GUIDES)

@@ -4609,6 +4609,12 @@ figcaption{font-size:14px;color:#5b5047;margin-top:6px}.midcta{background:#fff1e
 @media(max-width:600px){.tbl table{min-width:0}.tbl thead{display:none}.tbl tr{display:block;border:1.5px solid #e8d6c4;border-radius:14px;
 padding:6px 12px;margin:0 0 10px;background:#fff}.tbl td{display:block;border:0;padding:4px 0}.tbl td:first-child{font-weight:700}
 .tbl td:not(:first-child)::before{content:attr(data-label) ": ";color:#8a7d72}}
+.article-toc{background:#fff1e6;border:1px solid #e8d6c4;border-radius:16px;margin:20px 0;padding:12px 16px}
+.article-toc ul{display:flex;flex-wrap:wrap;gap:7px 16px;list-style:none;padding:0;margin:0}
+.article-toc a{font-weight:700;text-underline-offset:3px}
+.art:has(.article-toc) li{margin-bottom:6px}.art h2[id]{scroll-margin-top:85px}
+.help-editorial{padding:14px 16px}.help-editorial p{margin:0}
+@media print{.article-toc{display:none}}
 .about{font-size:15px;color:#5b5047}.about ul{padding-left:20px}.about li{margin:6px 0}
 """
 
@@ -4664,6 +4670,9 @@ def _para(p: str) -> str:
 
 
 def _section(s: dict) -> str:
+    if "markup" in s:
+        # Rich HTML is maintained as part of the checked-in editorial catalog.
+        return f'<h2 id="{_e(s["id"])}">{_e(s["h"])}</h2>{s["markup"]}'
     out = f"<h2>{_e(s['h'])}</h2>" + "".join(_para(p) for p in s["body"].split("\n\n"))
     if s.get("table"):
         t = s["table"]
@@ -4719,7 +4728,8 @@ def render_article(path: str, base: str, prices: dict | None = None, *, byline=N
                            "mainEntity": [{"@type": "Question", "name": q,
                                            "acceptedAnswer": {"@type": "Answer", "text": t}} for q, t in questions]})
         answers = "".join(f"<details><summary>{_e(q)}</summary><p>{_e(t)}</p></details>" for q, t in questions)
-        faq = f'<h2>Частые вопросы</h2><div class="faq">{answers}</div>'
+        faq_id = ' id="voprosy"' if a.get("toc") else ""
+        faq = f'<h2{faq_id}>Частые вопросы</h2><div class="faq">{answers}</div>'
     ld = "".join('<script type="application/ld+json">' + json.dumps(d, ensure_ascii=False).replace("</", "<\\/") + "</script>"
                  for d in structured)
     related = a.get("related")
@@ -4731,7 +4741,7 @@ def render_article(path: str, base: str, prices: dict | None = None, *, byline=N
     if path in CARE_GUIDES or path in LOCAL_GUIDES:
         site_label = a["cta_text"]
     cta_after = a.get("cta_after")
-    body = ""
+    body = a.get("toc", "")
     for n, sec in enumerate(a["sections"], 1):
         body += _section(sec)
         if n == cta_after:
@@ -4744,6 +4754,14 @@ def render_article(path: str, base: str, prices: dict | None = None, *, byline=N
                  + (f"<p><b>Источники</b></p><ul>{src}</ul>" if src else "") + "</div>")
     if byline is None:
         byline = f'<p class="dates">Опубликовано {_ru_date(published)} · Обновлено {_ru_date(modified)}</p>'
+    end_note = a.get("end_note")
+    if end_note is None:
+        end_note = f"""<div class="help"><h2>Как мы можем помочь</h2><p>{_e(a["help"])}</p>
+<p><a class="svc" href="{_e(a["service"])}">{_e(a["service_name"])} →</a></p></div>
+{_ways(site_label=site_label)}
+<p class="hint"><a href="{_e(a["service"])}">{_e(a["service_name"])}</a> · <a href="{BASE}">Все статьи</a> ·
+<a href="/contact">Связаться с администратором</a></p>
+"""
     html_out = _head(a["title"], desc, url, ld, extra_css=extra_css) + f"""<body>{brand.public_header()}<main class="public-main art">
 <p class="eyebrow">СТАТЬИ О ПИТОМЦАХ</p>
 <h1>{_e(a["h1"])}</h1>
@@ -4751,11 +4769,7 @@ def render_article(path: str, base: str, prices: dict | None = None, *, byline=N
 <p class="lead">{_e(a["lead"])}</p>
 {body}
 {faq}
-<div class="help"><h2>Как мы можем помочь</h2><p>{_e(a["help"])}</p>
-<p><a class="svc" href="{_e(a["service"])}">{_e(a["service_name"])} →</a></p></div>
-{_ways(site_label=site_label)}
-<p class="hint"><a href="{_e(a["service"])}">{_e(a["service_name"])}</a> · <a href="{BASE}">Все статьи</a> ·
-<a href="/contact">Связаться с администратором</a></p>
+{end_note}
 {about}
 <h2>Читайте также</h2><p class="also">{also}</p>
 </main>{brand.public_footer()}</body></html>"""
