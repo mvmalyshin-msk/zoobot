@@ -131,7 +131,7 @@ class Articles(unittest.IsolatedAsyncioTestCase):
     async def test_unknown_article_404_and_no_false_promises_or_medical_claims(self):
         self.assertEqual((await self.client.get("/stati/net-takoi")).status, 404)
         for a in articles.ARTICLES.values():
-            body = (a["title"] + a["lead"] + " ".join(s["body"] for s in a["sections"])).lower()
+            body = (a["title"] + a["lead"] + " ".join(s.get("body", s.get("markup", "")) for s in a["sections"])).lower()
             for bad in ("круглосуточно", "гарантируем", "лицензи", "дешевле всех", "вылечит", "лечение"):
                 self.assertNotIn(bad, body, a["title"])
 

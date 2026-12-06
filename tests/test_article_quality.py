@@ -4,6 +4,7 @@
 те же, что в библиотеке ruTS): 0.49·(слов в предложении) + 7.3·(слогов в слове) − 16.59.
 Цель — текст не сложнее 9 класса школы."""
 import os
+from html import unescape
 import re
 import unittest
 
@@ -18,10 +19,17 @@ WORD = re.compile(r"[А-Яа-яЁёA-Za-z]+")
 LINKS = re.compile(r"«[^»]{8,}»")  # ссылки на другие статьи в тексте — в «кавычках-ёлочках»
 
 
+def section_text(section: dict) -> str:
+    if "markup" not in section:
+        return section["body"]
+    markup = re.sub(r"</(?:p|li|h3|td|th|caption)>", "\n\n", section["markup"])
+    return unescape(re.sub(r"<[^>]*>", "", markup))
+
+
 def text_of(a: dict) -> str:
     parts = [a["lead"]]
     for s in a["sections"]:
-        parts.append(s.get("body", ""))
+        parts.append(section_text(s))
     for q, ans in a.get("faq", []):
         parts.append(ans)
     t = "\n".join(parts)
@@ -51,7 +59,7 @@ class ArticleQuality(unittest.TestCase):
     def test_paragraphs_short(self):
         for path, a in articles.ARTICLES.items():
             for s in a["sections"]:
-                for p in s.get("body", "").split("\n\n"):
+                for p in section_text(s).split("\n\n"):
                     with self.subTest(path=path, h=s["h"]):
                         self.assertLessEqual(len(WORD.findall(p)), 90, f"{path}: абзац длиннее 90 слов")
 
