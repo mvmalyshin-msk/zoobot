@@ -10,7 +10,7 @@ from articles import ARTICLES, BASE, PUBLISHED, _e, _head, _ru_date, render_arti
 
 EDITORIAL_AUTHOR = "Редакция «Зооконсьержа»"
 MOSCOW = ZoneInfo("Europe/Moscow")
-FRESH_DAYS = 7
+FRESH_DAYS = 3
 TOPICS = {
     "care": ("Зооняня и уход дома", ("/zoonyanya",)),
     "walk": ("Выгул собак", ("/vygul-sobak",)),
@@ -42,10 +42,10 @@ def _topic(article: dict) -> str:
     return next((name for name, services in TOPICS.values() if article["service"] in services), "Уход за питомцами")
 
 
-def _article_meta(article: dict, today: date) -> str:
+def _article_meta(article: dict, *, fresh: bool) -> str:
     published = _published(article)
-    fresh = '<span class="editorial-fresh">Новое</span>' if _is_fresh(published, today) else ""
-    return (f'<p class="editorial-meta"><span>{_e(_topic(article))}</span>{_time(published)}{fresh}</p>')
+    badge = '<span class="editorial-fresh">Новое</span>' if fresh else ""
+    return (f'<p class="editorial-meta"><span>{_e(_topic(article))}</span>{_time(published)}{badge}</p>')
 
 
 ARTICLE_CSS = """
@@ -68,7 +68,7 @@ main.editorial-index{max-width:1000px}
 .editorial-recent-list li{border-top:1px solid #eadfce;padding:13px 0 0}
 .editorial-recent-list h3,.editorial-archive-list h4{font-size:1.06rem;line-height:1.3;margin:0}
 .editorial-summary{color:var(--mute);font-size:.92rem;line-height:1.5;margin:6px 0 0}
-.editorial-archive{margin-top:30px}
+.editorial-recent+.editorial-archive{margin-top:30px}
 .editorial-month{display:grid;grid-template-columns:148px minmax(0,1fr);gap:8px 18px;border-top:1px solid #deceba;padding-top:12px;margin:0 0 20px}
 .editorial-month h3{font-size:1rem;color:#704d3f;margin:0}
 .editorial-archive-list li{padding:10px 0;border-bottom:1px solid #eadfce}
@@ -84,13 +84,13 @@ main.editorial-index{max-width:1000px}
 }
 .public-main.art{max-width:760px}"""
 
-def _archive_row(path: str, article: dict, today: date, *, fresh: bool = False) -> str:
+def _archive_row(path: str, article: dict, *, fresh: bool = False) -> str:
     description = article.get("description", article["lead"]).split(". ", 1)[0].strip()
     if not description.endswith((".", "!", "?", "…")):
         description += "."
     teaser = f'<p class="editorial-summary">{_e(description)}</p>' if fresh else ""
     heading = "h3" if fresh else "h4"
-    return (f'<li>{_article_meta(article, today)}'
+    return (f'<li>{_article_meta(article, fresh=fresh)}'
             f'<{heading}><a href="{_e(path)}">{_e(article["h1"])}</a></{heading}>{teaser}</li>')
 
 
@@ -113,7 +113,7 @@ def render_index(base: str, topic: str = "", *, today: date | None = None) -> st
     older = []
     for path, article in ordered:
         if _is_fresh(_published(article), today):
-            fresh.append(_archive_row(path, article, today, fresh=True))
+            fresh.append(_archive_row(path, article, fresh=True))
         else:
             older.append((path, article))
     fresh_section = ""
@@ -124,7 +124,7 @@ def render_index(base: str, topic: str = "", *, today: date | None = None) -> st
     months = []
     for month, rows in groupby(older, key=lambda item: _published(item[1])[:7]):
         year, month_num = month.split("-")
-        entries = "".join(_archive_row(path, a, today) for path, a in rows)
+        entries = "".join(_archive_row(path, a) for path, a in rows)
         months.append(f'<div class="editorial-month"><h3>{_MONTH_NAMES[int(month_num) - 1]} {year}</h3>'
                       f'<ul class="editorial-archive-list">{entries}</ul></div>')
     archive = ""
