@@ -70,7 +70,7 @@ class Articles(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(dates), len(articles.ARTICLES))
         self.assertEqual(dates, sorted(dates, reverse=True))
         expected_fresh = sum(
-            0 <= (today - date.fromisoformat(article.get("published", articles.PUBLISHED))).days < 7
+            0 <= (today - date.fromisoformat(article.get("published", articles.PUBLISHED))).days < 3
             for article in articles.ARTICLES.values()
         )
         self.assertEqual(archive.count('class="editorial-fresh"'), expected_fresh)
@@ -87,12 +87,33 @@ class Articles(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(f'href="{path}"' in body, article["service"] in services, path)
         self.assertEqual((await self.client.get("/stati?topic=invalid", allow_redirects=False)).status, 302)
 
-    def test_freshness_expires_after_seven_calendar_days(self):
-        published = "2026-12-04"
-        self.assertFalse(article_edition._is_fresh(published, date(2026, 12, 3)))
-        self.assertTrue(article_edition._is_fresh(published, date(2026, 12, 4)))
-        self.assertTrue(article_edition._is_fresh(published, date(2026, 12, 10)))
-        self.assertFalse(article_edition._is_fresh(published, date(2026, 12, 11)))
+    def test_article_moves_to_archive_after_three_calendar_days(self):
+        from unittest.mock import patch
+
+        old_path = "/stati/earlier"
+        new_path = "/stati/latest"
+        earlier = {"published": "2026-12-04", "service": "/zootaksi", "h1": "Первая статья", "lead": "Описание"}
+        latest = {**earlier, "published": "2026-12-06", "h1": "Следующая статья"}
+        self.assertFalse(article_edition._is_fresh(earlier["published"], date(2026, 12, 3)))
+
+        with patch.dict(articles.ARTICLES, {old_path: earlier, new_path: latest}, clear=True):
+            for day in (4, 5, 6):
+                with self.subTest(day=day):
+                    page = article_edition.render_index("https://zoo.example", today=date(2026, 12, day))
+                    self.assertIn(f'href="{old_path}"', page.split('<section class="editorial-archive"')[0])
+                    self.assertEqual(page.count('class="editorial-fresh"'), 2 if day == 6 else 1)
+
+            page = article_edition.render_index("https://zoo.example", today=date(2026, 12, 7))
+            fresh, archive = page.split('<section class="editorial-archive"', 1)
+            self.assertIn(f'href="{new_path}"', fresh)
+            self.assertNotIn(f'href="{old_path}"', fresh)
+            self.assertIn(f'href="{old_path}"', archive)
+            self.assertNotIn('class="editorial-fresh"', archive)
+
+            page = article_edition.render_index("https://zoo.example", today=date(2026, 12, 9))
+            self.assertNotIn('<section class="editorial-recent"', page)
+            self.assertIn('<h2 id="archive-title">Архив</h2>', page)
+            self.assertLess(page.index(f'href="{new_path}"'), page.index(f'href="{old_path}"'))
 
     async def test_edition_off_and_failed_import_keep_original_pages(self):
         from unittest.mock import patch
