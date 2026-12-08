@@ -4,6 +4,7 @@ from december_guides import DECEMBER_GUIDES
 from reported_guides import REPORTED_GUIDES
 from sitter_guides import SITTER_GUIDES
 from taxi_guides import TAXI_GUIDES
+from team_interviews import TEAM_INTERVIEWS
 from trip_guides import TRIP_GUIDES
 
 LOCAL_GUIDES = {
@@ -343,3 +344,4 @@ LOCAL_GUIDES.update(REPORTED_GUIDES)
 LOCAL_GUIDES.update(TRIP_GUIDES)
 LOCAL_GUIDES.update(SITTER_GUIDES)
 LOCAL_GUIDES.update(TAXI_GUIDES)
+LOCAL_GUIDES.update(TEAM_INTERVIEWS)

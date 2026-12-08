@@ -39,6 +39,8 @@ def _time(iso: str) -> str:
 
 
 def _topic(article: dict) -> str:
+    if article.get("topic"):
+        return article["topic"]
     return next((name for name, services in TOPICS.values() if article["service"] in services), "Уход за питомцами")
 
 
@@ -151,7 +153,8 @@ def page(path, base, prices, topic):
     published = _published(article)
     modified = article.get("updated", published)
     updated = f'<span>Обновлено {_time(modified)}</span>' if modified > published else ""
-    byline = (f'<div class="editorial-byline"><a href="/o-nas" rel="author">{_e(EDITORIAL_AUTHOR)}</a>'
+    author = article.get("author", EDITORIAL_AUTHOR)
+    byline = (f'<div class="editorial-byline"><a href="/o-nas" rel="author">{_e(author)}</a>'
               f'<div class="editorial-meta"><span>Опубликовано {_time(published)}</span>{updated}</div></div>')
-    return render_article(path, base, prices, byline=byline, author=EDITORIAL_AUTHOR,
+    return render_article(path, base, prices, byline=byline, author=author,
                           modified=modified, extra_css=ARTICLE_CSS)
