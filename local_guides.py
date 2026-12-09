@@ -1,6 +1,7 @@
 """Памятки для владельцев питомцев в Москве и Подмосковье."""
 
 from december_guides import DECEMBER_GUIDES
+from pet_choice_guide import PET_CHOICE_GUIDES
 from reported_guides import REPORTED_GUIDES
 from sitter_guides import SITTER_GUIDES
 from taxi_guides import TAXI_GUIDES
@@ -345,3 +346,4 @@ LOCAL_GUIDES.update(TRIP_GUIDES)
 LOCAL_GUIDES.update(SITTER_GUIDES)
 LOCAL_GUIDES.update(TAXI_GUIDES)
 LOCAL_GUIDES.update(TEAM_INTERVIEWS)
+LOCAL_GUIDES.update(PET_CHOICE_GUIDES)
