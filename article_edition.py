@@ -51,6 +51,16 @@ def _article_meta(article: dict, *, fresh: bool) -> str:
 
 
 ARTICLE_CSS = """
+@font-face{font-family:"Golos Text";src:url(/fonts/golos-cyrillic.woff2) format("woff2");font-weight:400 800;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Golos Text";src:url(/fonts/golos-latin.woff2) format("woff2");font-weight:400 800;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2191,U+2193}
+:root{--font:"Golos Text","PT Sans",system-ui,sans-serif}
+body{background:linear-gradient(180deg,var(--peach),var(--cream)) top/100% 420px no-repeat,var(--cream)}
+.site-header .wordmark,.site-footer .wordmark{font-weight:720;letter-spacing:-.032em}
+.site-header .wordmark-color{color:#963a2d}
+.site-footer .wordmark-color{color:#f4a290}
+.art>h1{font-weight:750;letter-spacing:-.04em}
+.art .help{background:#fce8dd}
+.art .help .btn{margin-top:8px;color:#291511}
 .editorial-recent-list,.editorial-archive-list{list-style:none;padding:0;margin:0}
 .editorial-recent-list a,.editorial-archive-list a{color:var(--ink);font-weight:700;text-decoration:none;text-underline-offset:3px}
 .editorial-recent-list a:hover,.editorial-archive-list a:hover{color:#8f493b;text-decoration:underline}
@@ -84,7 +94,22 @@ main.editorial-index{max-width:1000px}
   .editorial-recent{padding:14px 16px}
   .editorial-recent-list{row-gap:12px}
 }
-.public-main.art{max-width:760px}"""
+.public-main.art{max-width:760px;position:relative}
+.editorial-pets{position:absolute;inset:0;pointer-events:none}
+.editorial-pets::before,.editorial-pets::after{content:"";position:absolute;width:62px;height:62px;background:center/contain no-repeat}
+.editorial-pets::before{top:0;right:18px;background-image:url(/images/stati/ginger.webp)}
+.editorial-pets::after{bottom:0;left:18px;background-image:url(/images/stati/retriever.webp)}
+.public-main.art:has(.editorial-pets){padding-top:64px;padding-bottom:72px}
+@media(min-width:1000px){
+  .public-main.art:has(.editorial-pets){padding-top:32px;padding-bottom:32px}
+  .editorial-pets::before,.editorial-pets::after{position:sticky;display:block;width:94px;height:94px}
+  .editorial-pets::before{float:left;top:31vh;margin-left:-100px}
+  .editorial-pets::after{float:right;top:59vh;margin-right:-100px}
+}
+@media print{
+  .editorial-pets{display:none}
+  .public-main.art:has(.editorial-pets){padding-block:0}
+}"""
 
 def _archive_row(path: str, article: dict, *, fresh: bool = False) -> str:
     description = article.get("description", article["lead"]).split(". ", 1)[0].strip()
@@ -134,13 +159,13 @@ def render_index(base: str, topic: str = "", *, today: date | None = None) -> st
         heading = "Ранее" if fresh else "Архив"
         archive = (f'<section class="editorial-archive" aria-labelledby="archive-title">'
                    f'<h2 id="archive-title">{heading}</h2>{"".join(months)}</section>')
-    return _head(title, desc, f"{base}{BASE}", "", og_type="website", extra_css=ARTICLE_CSS) + f"""<body>{brand.public_header()}<main class="public-main editorial-index">
+    return _head(title, desc, f"{base}{BASE}", "", og_type="website", extra_css=ARTICLE_CSS) + f"""<body>{brand.public_header(wordmark=True)}<main class="public-main editorial-index">
 <h1>Статьи о питомцах</h1>
 <p class="editorial-intro">Практические советы по уходу, выгулу и поездкам с питомцами.</p>
 <nav class="editorial-filters" aria-label="Рубрики статей">{"".join(filters)}</nav>
 {fresh_section}
 {archive}
-</main>{brand.public_footer()}</body></html>"""
+</main>{brand.public_footer(wordmark=True)}</body></html>"""
 
 
 
@@ -157,4 +182,4 @@ def page(path, base, prices, topic):
     byline = (f'<div class="editorial-byline"><a href="/o-nas" rel="author">{_e(author)}</a>'
               f'<div class="editorial-meta"><span>Опубликовано {_time(published)}</span>{updated}</div></div>')
     return render_article(path, base, prices, byline=byline, author=author,
-                          modified=modified, extra_css=ARTICLE_CSS)
+                          modified=modified, extra_css=ARTICLE_CSS, editorial=True)

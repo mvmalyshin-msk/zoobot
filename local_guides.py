@@ -7,6 +7,7 @@ from sitter_guides import SITTER_GUIDES
 from taxi_guides import TAXI_GUIDES
 from team_interviews import TEAM_INTERVIEWS
 from trip_guides import TRIP_GUIDES
+from zookonsierzh_moskva_podmoskovye import ZOOKONSIERZH_MOSKVA_PODMOSKOVYE
 
 LOCAL_GUIDES = {
     "/stati/s-sobakoy-v-metro-mcd-avtobus": {
@@ -347,3 +348,4 @@ LOCAL_GUIDES.update(SITTER_GUIDES)
 LOCAL_GUIDES.update(TAXI_GUIDES)
 LOCAL_GUIDES.update(TEAM_INTERVIEWS)
 LOCAL_GUIDES.update(PET_CHOICE_GUIDES)
+LOCAL_GUIDES.update(ZOOKONSIERZH_MOSKVA_PODMOSKOVYE)

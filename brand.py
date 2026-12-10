@@ -48,12 +48,14 @@ CHIPS = "".join(f'<span class="chip {k}">{t}</span>' for k, t in SERVICES)
 STRAP = f'<div class="strap"><p>Подбираем специалистов под вашего питомца</p><div class="chips">{CHIPS}</div></div>'
 
 LOGO = '<a class="brand" href="/" aria-label="На главную"><span class="zoo">ЗОО</span>КОНСЬЕРЖ</a>'
+WORDMARK = '<span class="wordmark"><span class="wordmark-color">Зоо</span>консьерж</span>'
 
 
-def public_header(back_href: str | None = "/") -> str:
+def public_header(back_href: str | None = "/", *, wordmark: bool = False) -> str:
     """Шапка публичного сайта. Под ней — «Назад» на каждой внутренней странице (правило проекта); на главной back_href=None."""
     row = backrow(back_href) if back_href else ""
-    return (f'<header class="site-header"><div class="site-header-inner">{LOGO}'
+    logo = f'<a class="brand" href="/" aria-label="На главную">{WORDMARK}</a>' if wordmark else LOGO
+    return (f'<header class="site-header"><div class="site-header-inner">{logo}'
             '<nav class="site-nav" aria-label="Основная навигация">'
             '<a href="/#services">Услуги</a><a href="/#how-it-works">Как работаем</a><a href="/stati">Статьи</a>'
             '<a class="site-nav-access" href="/chat/login">Кабинет клиента</a>'
@@ -61,9 +63,10 @@ def public_header(back_href: str | None = "/") -> str:
             '<a class="site-nav-cta" href="/request">Оставить заявку</a></nav></div></header>' + row)
 
 
-def public_footer() -> str:
+def public_footer(*, wordmark: bool = False) -> str:
+    logo = WORDMARK if wordmark else '<span class="zoo">ЗОО</span>КОНСЬЕРЖ'
     return (f'<footer class="site-footer"><div class="site-footer-inner"><div><a class="brand footer-brand" href="/">'
-            '<span class="zoo">ЗОО</span>КОНСЬЕРЖ</a><p>Помогаем подобрать заботу о питомце в Москве и Московской области.</p></div>'
+            f'{logo}</a><p>Помогаем подобрать заботу о питомце в Москве и Московской области.</p></div>'
             '<nav aria-label="Ссылки в подвале"><a href="/vygul-sobak">Выгул</a><a href="/zoonyanya">Зооняня</a>'
             '<a href="/peredergka">Передержка</a><a href="/zootaksi">Зоотакси</a></nav>'
             '<nav aria-label="Информация"><a href="/o-nas">О сервисе</a><a href="/contact">Связаться</a><a href="/stati">Статьи</a>'
