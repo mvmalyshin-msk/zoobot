@@ -4704,7 +4704,7 @@ def fill_prices(text: str, prices: dict | None) -> str:
 
 
 def render_article(path: str, base: str, prices: dict | None = None, *, byline=None, author=None,
-                   modified=None, extra_css="") -> str:
+                   modified=None, extra_css="", editorial=False) -> str:
     a = ARTICLES[path]
     url = f"{base}{path}"
     published = a.get("published", PUBLISHED)
@@ -4762,7 +4762,9 @@ def render_article(path: str, base: str, prices: dict | None = None, *, byline=N
 <p class="hint"><a href="{_e(a["service"])}">{_e(a["service_name"])}</a> · <a href="{BASE}">Все статьи</a> ·
 <a href="/contact">Связаться с администратором</a></p>
 """
-    html_out = _head(a["title"], desc, url, ld, extra_css=extra_css) + f"""<body>{brand.public_header()}<main class="public-main art">
+    pets = '<div class="editorial-pets" aria-hidden="true"></div>' if editorial else ""
+    html_out = _head(a["title"], desc, url, ld, extra_css=extra_css) + f"""<body>{brand.public_header(wordmark=editorial)}<main class="public-main art">
+{pets}
 <p class="eyebrow">СТАТЬИ О ПИТОМЦАХ</p>
 <h1>{_e(a["h1"])}</h1>
 {byline}
@@ -4772,7 +4774,7 @@ def render_article(path: str, base: str, prices: dict | None = None, *, byline=N
 {end_note}
 {about}
 <h2>Читайте также</h2><p class="also">{also}</p>
-</main>{brand.public_footer()}</body></html>"""
+</main>{brand.public_footer(wordmark=editorial)}</body></html>"""
     return fill_prices(html_out, prices)
 
 
