@@ -34,5 +34,13 @@ jobs:
         run: pip check
       - name: Compile Python files
         run: python -m compileall -q .
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -p "test_*.py" -v
+      - name: Run unit tests in isolated processes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in tests/test_*.py; do
+            name="$(basename "$file" .py)"
+            export DB_PATH="/tmp/zoobot-ci-${name}.db"
+            rm -f "$DB_PATH" "$DB_PATH-wal" "$DB_PATH-shm"
+            python -m unittest discover -s tests -p "$(basename "$file")" -v
+          done
