@@ -28,7 +28,7 @@ import pricing  # noqa: E402
 import webserver  # noqa: E402
 
 FORM = {"name": "Анна", "phone": "8 900 777-88-99", "address": "Москва, ул. Ленина, 1",
-        "when": "завтра в 10:00", "pet": "Дымок", "comment": "", "consent": "on", "site": ""}
+        "when": "завтра в 10:00", "pet": "Дымок", "comment": "", "consent": "on", "site": "", "address_ok": "Москва, ул. Ленина, 1"}
 
 
 class Base(unittest.TestCase):
