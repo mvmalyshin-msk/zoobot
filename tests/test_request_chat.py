@@ -22,7 +22,7 @@ import webserver  # noqa: E402
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"
 ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36"
 GOOD = {"service_id": "1", "name": "Анна", "phone": "8 900 777-88-99", "address": "Москва, ул. Ленина, 1",
-        "when": "завтра в 10:00", "pet": "Дымок", "comment": "", "contact": "telegram", "consent": "on", "site": ""}
+        "when": "завтра в 10:00", "pet": "Дымок", "comment": "", "contact": "telegram", "consent": "on", "site": "", "address_ok": "Москва, ул. Ленина, 1"}
 
 
 class FakeBot:
