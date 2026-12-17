@@ -19,7 +19,6 @@ jobs:
       BOT_TOKEN: "1:test-token"
       ADMIN_IDS: "111"
       TIMEZONE: Europe/Moscow
-      DB_PATH: /tmp/zoobot-ci.db
     steps:
       - name: Checkout
         uses: actions/checkout@v4
