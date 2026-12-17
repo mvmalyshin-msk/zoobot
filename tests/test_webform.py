@@ -23,7 +23,7 @@ import webserver  # noqa: E402
 
 GOOD = {"service_id": "1", "name": "Анна", "phone": "8 900 777-88-99", "address": "Москва, ул. Ленина, 1",
         "when": "завтра в 10:00", "pet": "Дымок, лабрадор", "comment": "домофон 12",
-        "consent": "on", "site": ""}
+        "consent": "on", "site": "", "address_ok": "Москва, ул. Ленина, 1"}
 
 
 class ValidateTest(unittest.TestCase):
